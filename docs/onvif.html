@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>rtsp-tools — ONVIF discovery</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0b0e14; --surface: #11151f; --surface2: #161b26;
+      --border: #1e2633; --border-strong: #2c3647;
+      --fg: #d7dde8; --heading: #f3f6fb; --dim: #8b95a7; --dim2: #5c6678;
+      --accent: #2dd4bf; --accent-2: #5eead4; --accent-dim: rgba(45,212,191,0.14); --accent-line: rgba(45,212,191,0.4);
+      --t-green: #4ec98f; --t-yellow: #e0b35a; --t-red: #e0696f; --t-blue: #5fa8ef; --t-cyan: #43c0cf; --t-dim: #5c6678;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace;
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--fg); line-height: 1.65; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; transition: color 0.15s; }
+    a:hover { color: var(--accent-2); }
+    .container { max-width: 820px; margin: 0 auto; padding: 0 24px; }
+
+    nav { position: sticky; top: 0; z-index: 50; background: rgba(11,14,20,0.8); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+    nav .nav-inner { max-width: 880px; margin: 0 auto; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    nav .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.3px; color: var(--heading); }
+    nav .logo .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent-line); }
+    nav .links { display: flex; gap: 22px; font-size: 14px; }
+    nav .links a { color: var(--dim); font-weight: 500; }
+    nav .links a:hover, nav .links a.active { color: var(--heading); }
+
+    section { padding: 58px 0; border-top: 1px solid var(--border); }
+    section:first-of-type { border-top: none; padding-top: 72px; }
+    .eyebrow { font-size: 12.5px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+    section h2 { font-size: 26px; font-weight: 700; color: var(--heading); margin-bottom: 14px; letter-spacing: -0.8px; line-height: 1.2; }
+    section .section-desc { font-size: 15px; color: var(--dim); margin-bottom: 26px; line-height: 1.7; }
+
+    code { font-family: var(--mono); font-size: 0.88em; color: var(--accent-2); background: var(--accent-dim); padding: 1px 6px; border-radius: 5px; }
+    pre { background: #0c1017; border: 1px solid var(--border); border-radius: 10px; padding: 18px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; color: var(--fg); line-height: 1.7; margin-top: 10px; }
+    pre code { color: var(--fg); background: none; padding: 0; font-size: 1em; }
+    pre .c { color: var(--t-dim); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--dim); font-weight: 600; font-size: 12.5px; letter-spacing: 0.3px; text-transform: uppercase; }
+    tbody tr:hover { background: var(--surface); }
+
+    .ops-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; }
+    .ops { columns: 2; column-gap: 32px; font-family: var(--mono); font-size: 12.5px; color: var(--fg); line-height: 2.1; }
+    .ops li { list-style: none; }
+    .ops li::before { content: '▸ '; color: var(--accent); }
+
+    .insight { font-size: 14px; color: var(--dim); line-height: 1.7; padding: 18px 20px; background: var(--surface); border-radius: 10px; border-left: 3px solid var(--accent); margin-top: 22px; }
+    .insight strong { color: var(--fg); font-weight: 600; }
+    .insight.honest { border-left-color: var(--t-yellow); }
+
+    .flow-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; }
+    .flow { font-family: var(--mono); font-size: 13px; color: var(--fg); line-height: 2.1; }
+    .flow .arrow { color: var(--accent); font-weight: 600; }
+    .flow .note { color: var(--t-dim); }
+
+    .opt-key { color: var(--accent); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+
+    footer { padding: 48px 0; border-top: 1px solid var(--border); text-align: center; font-size: 13px; color: var(--dim); }
+    footer .foot-links { margin-bottom: 10px; display: flex; gap: 18px; justify-content: center; }
+    footer .foot-links a { color: var(--dim); }
+    footer .foot-links a:hover { color: var(--accent); }
+
+    @media (max-width: 640px) { nav .links { gap: 14px; font-size: 13px; } .ops { columns: 1; } section h2 { font-size: 22px; } }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="logo" href="index.html"><span class="dot"></span>rtsp-tools</a>
+      <div class="links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="benchmarks.html">Benchmarks</a>
+        <a href="onvif.html" class="active">ONVIF</a>
+        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+      </div>
+    </div>
+  </nav>
+  <div class="container">
+
+    <section id="hero">
+      <div class="eyebrow">Discovery</div>
+      <h2>ONVIF discovery</h2>
+      <p class="section-desc">
+        Many recorders and video systems add a camera by finding it on the network, not by being
+        given its URL. With <code>--onvif</code>, a fake camera answers ONVIF, so they discover and
+        add it the same way — then pull the RTSP stream <code>rtsp serve</code> already serves.
+        It is deliberately small: WS-Discovery plus just enough of the device and media services to
+        walk a client from a probe to <code>GetStreamUri</code>. No XML or SOAP library; the binary
+        stays ~1.1&nbsp;MB.
+      </p>
+      <pre><code>rtsp serve video.mp4 --loop --host 0.0.0.0 --onvif                     <span class="c"># found by a scan</span>
+rtsp serve video.mp4 --loop --host 0.0.0.0 --onvif --login admin:secret</code></pre>
+    </section>
+
+    <section id="walk">
+      <div class="eyebrow">Onboarding</div>
+      <h2>From a probe to the stream</h2>
+      <p class="section-desc">The onboarding sequence a system walks, and the one call that is the whole point:</p>
+      <div class="flow-card">
+        <div class="flow">
+          WS-Discovery Probe &nbsp;<span class="arrow">→</span>&nbsp; ProbeMatch (the device-service URL)<br>
+          GetSystemDateAndTime &nbsp;<span class="note">(open, so a client can set its login clock)</span><br>
+          GetDeviceInformation &nbsp;<span class="arrow">→</span>&nbsp; GetServices / GetCapabilities &nbsp;<span class="arrow">→</span>&nbsp; media service URL<br>
+          GetProfiles &nbsp;<span class="arrow">→</span>&nbsp; the real codec, size and frame rate of the clip<br>
+          GetStreamUri &nbsp;<span class="arrow">→</span>&nbsp; <code>rtsp://&lt;ip&gt;:8554/live</code>
+        </div>
+      </div>
+    </section>
+
+    <section id="modes">
+      <div class="eyebrow">Topology</div>
+      <h2>Two ways a system discovers cameras</h2>
+      <p class="section-desc">
+        These want opposite layouts, and the tool supports both — the difference is only how you
+        assign IPs and ports when launching, not a code change.
+      </p>
+      <table>
+        <thead><tr><th>Discovery</th><th>What it does</th><th>Camera layout it needs</th></tr></thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--accent); white-space:nowrap;">Multicast<br>(WS-Discovery)</td>
+            <td>One probe to <code>239.255.255.250:3702</code>; every camera answers for itself.</td>
+            <td>Many cameras on one IP, each its own <code>--onvif-port</code>. Works out of the box.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--t-blue); white-space:nowrap;">IP-range scan</td>
+            <td>Probes each address in a range on one ONVIF port (usually 80).</td>
+            <td>One IP per camera, same port — give the host extra addresses or run one per container.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="insight">
+        Several fake cameras can run on one host, each its own <code>serve</code> process, and a
+        single multicast scan finds them all: the discovery socket binds the group address with
+        <code>SO_REUSEADDR</code>, so every responder gets a copy of each probe, and each answers for
+        itself — the way separate real cameras would.
+      </div>
+    </section>
+
+    <section id="ops">
+      <div class="eyebrow">Coverage</div>
+      <h2>Operations answered</h2>
+      <p class="section-desc">
+        Enough of ONVIF for onboarding and for a stricter driver (such as Milestone's) to read the
+        camera's details. The MAC from <code>GetNetworkInterfaces</code> is stable, so a system that
+        keys hardware on it treats the camera as one device.
+      </p>
+      <div class="ops-card">
+        <ul class="ops">
+          <li>GetSystemDateAndTime</li>
+          <li>GetDeviceInformation</li>
+          <li>GetCapabilities</li>
+          <li>GetServices</li>
+          <li>GetServiceCapabilities</li>
+          <li>GetScopes</li>
+          <li>GetHostname</li>
+          <li>GetNetworkInterfaces</li>
+          <li>GetVideoSources</li>
+          <li>GetVideoSourceConfiguration(s)</li>
+          <li>GetVideoSourceConfigurationOptions</li>
+          <li>GetVideoEncoderConfiguration(s)</li>
+          <li>GetVideoEncoderConfigurationOptions</li>
+          <li>GetProfiles / GetProfile</li>
+          <li>GetStreamUri</li>
+          <li>WS-Discovery Probe / Hello</li>
+        </ul>
+      </div>
+      <div class="insight honest">
+        Not full ONVIF: no Profile S, events, PTZ or snapshots, and it streams only video. The login,
+        when set, is checked with WS-UsernameToken (<code>base64(SHA1(nonce + created + password))</code>)
+        for every call except the clock. H.265 clips are described through the Media10 service.
+      </div>
+    </section>
+
+    <section id="log">
+      <div class="eyebrow">Observability</div>
+      <h2>Seeing what a system asks for</h2>
+      <p class="section-desc">
+        Every ONVIF call is logged to stderr, one line each, so pointing a strict system at the
+        camera shows the exact sequence its driver makes — and which calls were answered.
+      </p>
+      <pre><code>onvif 192.168.10.84: GetServiceCapabilities -> 200
+onvif 192.168.10.84: GetNetworkInterfaces -> 200
+onvif 192.168.10.84: GetProfiles -> 200
+onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
+      <div class="insight">
+        If a call comes back <code style="color:var(--t-yellow)">-&gt; 400</code>, that operation is a
+        gap for that system — the log names it exactly, so it can be added.
+      </div>
+    </section>
+
+    <section id="options">
+      <div class="eyebrow">Flags</div>
+      <h2>Options</h2>
+      <table>
+        <tbody>
+          <tr><td class="opt-key">--onvif</td><td>Answer ONVIF discovery and the device / media services.</td></tr>
+          <tr><td class="opt-key">--onvif-port &lt;PORT&gt;</td><td>Port of the ONVIF service [default: 8000]. Give each camera on a host its own.</td></tr>
+          <tr><td class="opt-key">--advertise &lt;IP&gt;</td><td>Address to put in ONVIF replies, for hosts where it cannot be worked out (e.g. Docker).</td></tr>
+          <tr><td class="opt-key">--login &lt;USER:PASSWORD&gt;</td><td>Require this login for ONVIF and for the stream.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      <div class="foot-links">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="benchmarks.html">Benchmarks</a>
+        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+      </div>
+      <p>A small, dependency-free RTSP toolkit.</p>
+    </footer>
+  </div>
+</body>
+</html>

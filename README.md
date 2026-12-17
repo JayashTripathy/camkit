@@ -1,0 +1,125 @@
+# rtsp-tools
+
+One small command for working with RTSP cameras: check, inspect, watch and record them, or fake
+one from an MP4 file. A single program of about 1 MB, with no ffmpeg or GStreamer.
+
+```console
+$ rtsp check 'rtsp://admin:secret@192.168.1.10/stream1'
+✓ connect  192.168.1.10 port 554 answers after 3 ms
+✓ rtsp     speaks RTSP
+✓ login    accepted (Digest)
+✓ stream   H.264 video, AAC audio
+✓ video    H.264 High, level 4.0, 1920x1080
+✓ tcp      first picture after 0.8 s
+! udp      no video arrives over UDP
+
+The stream works over TCP.
+```
+
+| Command | What it does |
+|---|---|
+| `rtsp discover` | Finds ONVIF cameras on the local network and shows their addresses |
+| `rtsp check <URL>` | Finds out step by step why a camera does or does not work |
+| `rtsp info <URL>` | Shows codec, size, frame rate, bitrate, keyframes and sound |
+| `rtsp watch <URL>` | Measures how stable a stream is, every second, reconnecting when it breaks |
+| `rtsp record <URL> <FILE>` | Saves a stream to an MP4 file, without encoding it again |
+| `rtsp serve <FILE>` | Is a camera: serves an MP4 file as an RTSP stream |
+
+`rtsp <COMMAND> --help` shows all options.
+
+## What people use it for
+
+- **Find the cameras on the network.** `rtsp discover` lists the ONVIF cameras that answer a scan,
+  with each one's address, so you know what is there before you point `check` at it.
+- **Bring up a new camera.** It is plugged in but your recorder shows nothing. `rtsp check <URL>`
+  says where it stops: no connection, a login it will not take, or video that never arrives.
+- **Choose TCP or UDP.** A camera that works at your desk freezes on the network. `check` tries
+  both and tells you which one delivers pictures, so you set the recorder the right way.
+- **Keep an eye on a flaky stream.** `rtsp watch <URL> --time 3600` reports every second and
+  reconnects on its own, so you can leave it running and see when, and how often, the camera drops.
+- **Save what just happened.** `rtsp record <URL> clip.mp4` keeps the stream exactly as the camera
+  sent it, without encoding it again, so the picture is untouched and the file is small.
+- **Work without a camera on your desk.** `rtsp serve video.mp4 --loop` turns any MP4 into a
+  camera, so you can build and test a player, recorder or VMS against a real RTSP stream.
+- **Load-test with many cameras.** One lean process can fake a stream for any number of players,
+  which lets you ask how many cameras a player or recorder survives without buying the hardware.
+- **Use it in automated tests.** `rtsp serve video.mp4 --port 0 --json` picks a free port and
+  prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
+
+## A fake camera
+
+```sh
+rtsp serve video.mp4 --loop                      # rtsp://127.0.0.1:8554/live
+rtsp serve video.mp4 --loop --login admin:secret # wants a login, like a real one
+rtsp serve video.mp4 --host 0.0.0.0              # for the whole network, not only this computer
+```
+
+It sends the video as it is stored, over TCP or UDP, to any number of players. MP4 and MOV files
+work, ordinary or fragmented, with H.264 or H.265 video.
+
+## ONVIF discovery
+
+Many recorders and video systems add a camera by finding it on the network, not by being given its
+URL. With `--onvif`, the fake camera answers ONVIF, so they discover and add it the same way:
+
+```sh
+rtsp serve video.mp4 --loop --host 0.0.0.0 --onvif       # found by a scan, added on its own
+rtsp serve video.mp4 --loop --host 0.0.0.0 --onvif --login admin:secret
+```
+
+It answers the discovery that scanners send, and enough of the ONVIF device and media services for
+a system to read the camera's details and ask for its stream, which is the RTSP URL above. The
+login, if any, is the same for ONVIF and for the stream.
+
+- `--onvif-port <PORT>` sets the port of the ONVIF service [default: 8000]. Give each camera on a
+  computer its own, as with `--port`.
+- Many fake cameras can run on one computer, each its own `serve`, and a single scan finds them
+  all: each answers for itself, the way separate real cameras would.
+- `--advertise <IP>` sets the address to put in ONVIF replies, for the rare host where it cannot be
+  worked out, such as behind Docker's network.
+
+## Logins
+
+Put the login in the URL, or use `--login user:password`, or set `RTSP_LOGIN=user:password` to keep
+it out of the list of running programs. Special characters in the password, such as `@` and `#`,
+need no escaping, but quote the URL for your shell. Passwords are never printed, and a wrong one is
+tried only once per check, because more tries can lock a camera.
+
+## For scripts and AI agents
+
+Nothing ever asks for input, and every command takes `--json`:
+
+```console
+$ rtsp check rtsp://192.168.1.10/stream1 --json
+{"ok":false,...,"error":{"code":"login_needed","message":"the camera wants a login","advice":"Put the login in the URL, ..."}}
+```
+
+- `check`, `info` and `record` print one object. `watch` and `serve` print one per line, each with
+  an `event`. Other messages go to stderr.
+- Exit codes: `0` worked, `1` did not work, `2` wrong usage.
+- `watch`, `record` and `serve` run until stopped. `--time <SECONDS>` ends them, and so do Ctrl-C
+  and `kill`, after which `record` and `watch` still finish the file and print their result.
+- `watch` exits with `0` even if the stream broke; see `stable` in its last line.
+- `serve --port 0 --json` picks a free port and prints the URL in its first line, `"event":"ready"`.
+
+| `error.code` | Meaning |
+|---|---|
+| `bad_url` | The URL is not valid |
+| `unknown_host`, `unreachable`, `port_closed` | No connection |
+| `not_rtsp` | Something else uses the port |
+| `no_answer`, `connection_closed` | It stopped talking |
+| `login_needed`, `wrong_login`, `login_unsupported`, `forbidden` | Login |
+| `not_found` | Wrong path |
+| `rejected` | Another error from the camera; the message has its status |
+| `transport_refused`, `no_data` | No video this way. Try `--tcp` or `--udp` |
+| `no_video`, `no_keyframe`, `unsupported`, `format_changed` | The video itself |
+| `file_error`, `cannot_listen`, `usage` | On this side |
+
+## Limits
+
+- `record` saves video only, and only H.264 and H.265. `serve` sends video only.
+- No encrypted streams (`rtsps://`) and no RTSP through HTTP.
+- `serve` cannot pause or seek, and plays all of a video that was trimmed with an MP4 edit list, as
+  some phones do.
+- `--onvif` answers discovery and enough of the device and media services to be found and added. It
+  is not full ONVIF (no Profile S, events, PTZ or snapshots), and streams only video.

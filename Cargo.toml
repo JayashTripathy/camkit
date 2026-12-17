@@ -1,0 +1,33 @@
+[package]
+name = "rtsp-tools"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.88"
+description = "One small command for working with RTSP cameras: check, inspect, watch and record them, or fake one from an MP4 file"
+readme = "README.md"
+keywords = ["rtsp", "camera", "onvif", "h264", "cli"]
+categories = ["command-line-utilities", "multimedia::video"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/JayashTripathy/rtsp-serve"
+# Built and installed locally (cargo install --path . --force); not published to crates.io.
+publish = false
+
+[[bin]]
+name = "rtsp"
+path = "src/main.rs"
+
+[dependencies]
+lexopt = "0.3"
+md5 = "0.8"
+tokio = { version = "1.49", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+futures = "0.3"
+# Only for tests. Needs Rust 1.96; older versions miss some H.265 keyframes.
+retina = "0.4.22"
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
