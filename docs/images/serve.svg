@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img" font-family="'JetBrains Mono','SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">
+<title>rtsp serve runs a fake camera, and any player can open its URL</title>
+<rect x="0.5" y="0.5" width="499" height="299" rx="10" fill="#0b0b0d" stroke="#37373d"/>
+<path d="M1 34V10.5a9.5 9.5 0 0 1 9.5-9.5H489.5a9.5 9.5 0 0 1 9.5 9.5V34z" fill="#17171a"/>
+<path d="M1 34.5H499" stroke="#242428"/>
+<circle cx="20" cy="18" r="5.5" fill="#37373d"/>
+<circle cx="39" cy="18" r="5.5" fill="#37373d"/>
+<circle cx="58" cy="18" r="5.5" fill="#37373d"/>
+<text x="250.0" y="22" fill="#8a8a93" font-size="12" text-anchor="middle">rtsp serve</text>
+<text x="22.0" y="64.0" fill="#8a8a93" font-size="14" textLength="8.4" lengthAdjust="spacingAndGlyphs">$</text>
+<text x="38.8" y="64.0" fill="#4ade80" font-size="14" font-weight="700" textLength="33.6" lengthAdjust="spacingAndGlyphs">rtsp</text>
+<text x="80.8" y="64.0" fill="#f3f3f6" font-size="14" textLength="42.0" lengthAdjust="spacingAndGlyphs">serve</text>
+<text x="131.2" y="64.0" fill="#e3b341" font-size="14" textLength="75.6" lengthAdjust="spacingAndGlyphs">--testsrc</text>
+<text x="215.2" y="64.0" fill="#e3b341" font-size="14" textLength="50.4" lengthAdjust="spacingAndGlyphs">--loop</text>
+<text x="22.0" y="87.0" fill="#cbcbd2" font-size="14" textLength="352.8" lengthAdjust="spacingAndGlyphs">testsrc 640x480@25: H264, 3.0 s, 25.00 fps</text>
+<text x="22.0" y="110.0" fill="#7fe9c3" font-size="14" textLength="218.4" lengthAdjust="spacingAndGlyphs">rtsp://127.0.0.1:8554/live</text>
+<text x="22.0" y="133.0" fill="#cbcbd2" font-size="14" textLength="327.6" lengthAdjust="spacingAndGlyphs">127.0.0.1:52093 /live: playing over TCP</text>
+<rect x="22" y="143" width="8.4" height="17" fill="#4ade80"><animate attributeName="opacity" values="1;0" dur="1s" calcMode="discrete" repeatCount="indefinite"/></rect>
+<rect x="520.5" y="0.5" width="339" height="299" rx="10" fill="#0b0b0d" stroke="#37373d"/>
+<path d="M521 34V10.5a9.5 9.5 0 0 1 9.5-9.5H849.5a9.5 9.5 0 0 1 9.5 9.5V34z" fill="#17171a"/>
+<path d="M521 34.5H859" stroke="#242428"/>
+<circle cx="540" cy="18" r="5.5" fill="#37373d"/>
+<circle cx="559" cy="18" r="5.5" fill="#37373d"/>
+<circle cx="578" cy="18" r="5.5" fill="#37373d"/>
+<text x="690.0" y="22" fill="#8a8a93" font-size="12" text-anchor="middle">any player</text>
+<rect x="534.00" y="48" width="44.97" height="204" fill="#f3f3f6"/>
+<rect x="578.57" y="48" width="44.97" height="204" fill="#e3b341"/>
+<rect x="623.14" y="48" width="44.97" height="204" fill="#7fe9c3"/>
+<rect x="667.71" y="48" width="44.97" height="204" fill="#4ade80"/>
+<rect x="712.29" y="48" width="44.97" height="204" fill="#e0924e"/>
+<rect x="756.86" y="48" width="44.97" height="204" fill="#f0686e"/>
+<rect x="801.43" y="48" width="44.97" height="204" fill="#57575f"/>
+<path d="M534 268l10 6-10 6z" fill="#4ade80"/>
+<text x="554.0" y="279.0" fill="#4ade80" font-size="12" textLength="28.8" lengthAdjust="spacingAndGlyphs">live</text>
+<text x="596.0" y="279.0" fill="#8a8a93" font-size="12" textLength="115.2" lengthAdjust="spacingAndGlyphs">640x480 · 25 fps</text>
+</svg>

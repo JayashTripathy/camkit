@@ -3,18 +3,7 @@
 One small command for working with RTSP cameras: check, inspect, watch and record them, or fake
 one from an MP4 file. A single program of about 1 MB, with no ffmpeg or GStreamer.
 
-```console
-$ rtsp check 'rtsp://admin:secret@192.168.1.10/stream1'
-✓ connect  192.168.1.10 port 554 answers after 3 ms
-✓ rtsp     speaks RTSP
-✓ login    accepted (Digest)
-✓ stream   H.264 video, AAC audio
-✓ video    H.264 High, level 4.0, 1920x1080
-✓ tcp      first picture after 0.8 s
-! udp      no video arrives over UDP
-
-The stream works over TCP.
-```
+![rtsp check finds a working login and video over TCP, but no video over UDP](docs/images/check.svg)
 
 | Command | What it does |
 |---|---|
@@ -46,7 +35,15 @@ The stream works over TCP.
 - **Use it in automated tests.** `rtsp serve video.mp4 --port 0 --json` picks a free port and
   prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
 
+## Is the stream stable?
+
+`rtsp watch` prints a line every second, then a verdict:
+
+![rtsp watch reports frame rate, bitrate, lost packets and gaps every second, then says the stream is stable](docs/images/watch.svg)
+
 ## A fake camera
+
+![rtsp serve runs a fake camera from a built-in test pattern, and a player shows its picture](docs/images/serve.svg)
 
 ```sh
 rtsp serve video.mp4 --loop                      # rtsp://127.0.0.1:8554/live
@@ -55,7 +52,13 @@ rtsp serve video.mp4 --host 0.0.0.0              # for the whole network, not on
 ```
 
 It sends the video as it is stored, over TCP or UDP, to any number of players. MP4 and MOV files
-work, ordinary or fragmented, with H.264 or H.265 video.
+work, ordinary or fragmented, with H.264 or H.265 video. With no file at hand, `--testsrc` serves
+the built-in test pattern shown above.
+
+Because it never encodes the video again, a stream costs very little. This is one 1280x720, 25 fps
+H.264 clip sent to one player:
+
+![CPU per stream: ffmpeg re-encoding 23%, ffmpeg and VLC stream copy 0.7%, rtsp serve 0.5%. Peak memory: 238, 51, 41 and 4 MB](docs/images/benchmark.svg)
 
 ## ONVIF discovery
 

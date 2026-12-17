@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 340" width="860" height="340" role="img" font-family="'JetBrains Mono','SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">
+<title>CPU and memory per stream: rtsp serve uses 0.5% of a core and 4 MB, ffmpeg re-encoding 23% and 238 MB</title>
+<rect x=".5" y=".5" width="859" height="339" rx="10" fill="#0b0b0d" stroke="#37373d"/>
+<text x="24.0" y="36.0" fill="#f3f3f6" font-size="14" font-weight="700" textLength="243.6" lengthAdjust="spacingAndGlyphs">CPU per stream, % of one core</text>
+<text x="24.0" y="68.0" fill="#cbcbd2" font-size="13" textLength="148.2" lengthAdjust="spacingAndGlyphs">ffmpeg, re-encoding</text>
+<rect x="260" y="54" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="54" width="440.0" height="20" rx="4.0" fill="#a84a4f"/>
+<text x="716.0" y="68.0" fill="#cbcbd2" font-size="13" textLength="23.4" lengthAdjust="spacingAndGlyphs">23%</text>
+<text x="24.0" y="97.0" fill="#cbcbd2" font-size="13" textLength="148.2" lengthAdjust="spacingAndGlyphs">ffmpeg, stream copy</text>
+<rect x="260" y="83" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="83" width="13.4" height="20" rx="4.0" fill="#57575f"/>
+<text x="716.0" y="97.0" fill="#cbcbd2" font-size="13" textLength="31.2" lengthAdjust="spacingAndGlyphs">0.7%</text>
+<text x="24.0" y="126.0" fill="#cbcbd2" font-size="13" textLength="156.0" lengthAdjust="spacingAndGlyphs">VLC 3.0, stream copy</text>
+<rect x="260" y="112" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="112" width="13.4" height="20" rx="4.0" fill="#57575f"/>
+<text x="716.0" y="126.0" fill="#cbcbd2" font-size="13" textLength="31.2" lengthAdjust="spacingAndGlyphs">0.7%</text>
+<text x="24.0" y="155.0" fill="#4ade80" font-size="13" font-weight="700" textLength="78.0" lengthAdjust="spacingAndGlyphs">rtsp serve</text>
+<rect x="260" y="141" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="141" width="9.6" height="20" rx="4.0" fill="#4ade80"/>
+<text x="716.0" y="155.0" fill="#4ade80" font-size="13" font-weight="700" textLength="31.2" lengthAdjust="spacingAndGlyphs">0.5%</text>
+<text x="24.0" y="196.0" fill="#f3f3f6" font-size="14" font-weight="700" textLength="184.8" lengthAdjust="spacingAndGlyphs">Peak memory per stream</text>
+<text x="24.0" y="228.0" fill="#cbcbd2" font-size="13" textLength="148.2" lengthAdjust="spacingAndGlyphs">ffmpeg, re-encoding</text>
+<rect x="260" y="214" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="214" width="440.0" height="20" rx="4.0" fill="#a84a4f"/>
+<text x="716.0" y="228.0" fill="#cbcbd2" font-size="13" textLength="46.8" lengthAdjust="spacingAndGlyphs">238 MB</text>
+<text x="24.0" y="257.0" fill="#cbcbd2" font-size="13" textLength="148.2" lengthAdjust="spacingAndGlyphs">ffmpeg, stream copy</text>
+<rect x="260" y="243" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="243" width="94.3" height="20" rx="4.0" fill="#57575f"/>
+<text x="716.0" y="257.0" fill="#cbcbd2" font-size="13" textLength="39.0" lengthAdjust="spacingAndGlyphs">51 MB</text>
+<text x="24.0" y="286.0" fill="#cbcbd2" font-size="13" textLength="156.0" lengthAdjust="spacingAndGlyphs">VLC 3.0, stream copy</text>
+<rect x="260" y="272" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="272" width="75.8" height="20" rx="4.0" fill="#57575f"/>
+<text x="716.0" y="286.0" fill="#cbcbd2" font-size="13" textLength="39.0" lengthAdjust="spacingAndGlyphs">41 MB</text>
+<text x="24.0" y="315.0" fill="#4ade80" font-size="13" font-weight="700" textLength="78.0" lengthAdjust="spacingAndGlyphs">rtsp serve</text>
+<rect x="260" y="301" width="440" height="20" rx="4" fill="#17171a"/><rect x="260" y="301" width="7.4" height="20" rx="3.7" fill="#4ade80"/>
+<text x="716.0" y="315.0" fill="#4ade80" font-size="13" font-weight="700" textLength="31.2" lengthAdjust="spacingAndGlyphs">4 MB</text>
+</svg>
