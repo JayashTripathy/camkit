@@ -1,4 +1,4 @@
-//! One small command for working with RTSP cameras.
+//! A fake RTSP camera in one command, with the tools to check real ones.
 
 mod address;
 mod auth;
@@ -37,17 +37,17 @@ use tokio::net::TcpListener;
 use tokio::time::Instant;
 
 const HELP: &str = "\
-Work with RTSP cameras: check, inspect, watch and record them, or fake one.
+A fake RTSP camera in one command, with the tools to check, watch and record real ones.
 
 Usage: camkit <COMMAND> [OPTIONS]
 
 Commands:
+  serve  <FILE>        Be a fake camera: serve an MP4 file as an RTSP stream
   discover             Find ONVIF cameras on the local network and show their addresses
   check  <URL>         Find out step by step why a camera does or does not work
   info   <URL>         Show codec, size, frame rate, bitrate, keyframes and sound
   watch  <URL>         Measure how stable a stream is, every second
   record <URL> <FILE>  Save a stream to an MP4 file, without encoding it again
-  serve  <FILE>        Be a camera: serve an MP4 file as an RTSP stream
 
 `camkit <COMMAND> --help` shows the options of a command.
 
@@ -59,12 +59,12 @@ For scripts and AI agents:
   Exit codes   0 worked, 1 did not work, 2 wrong usage. Nothing ever asks for input
 
 Examples:
+  camkit serve video.mp4 --loop
   camkit discover
   camkit check 'rtsp://admin:secret@192.168.1.10/stream1'
   camkit info rtsp://192.168.1.10/stream1 --login admin:secret --json
   camkit watch rtsp://192.168.1.10/stream1 --time 60 --json
   camkit record rtsp://192.168.1.10/stream1 clip.mp4 --time 30
-  camkit serve video.mp4 --loop
 ";
 
 const CLIENT_HELP: &str = "  \

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>camkit — one small command for RTSP cameras</title>
-  <meta name="description" content="Check, inspect, watch, record and fake RTSP cameras from a single ~1 MB binary. No ffmpeg, no GStreamer.">
+  <title>camkit — a fake RTSP camera in one command</title>
+  <meta name="description" content="Turn any H.264 or H.265 MP4 into a fake RTSP camera that players, recorders and VMS can connect to and discover over ONVIF. One ~1 MB binary, no ffmpeg, no GStreamer.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -27,10 +27,11 @@
   <div class="hero">
     <div class="container">
       <div class="badge">one binary · no ffmpeg · no gstreamer</div>
-      <h1>One command for<br>RTSP cameras.</h1>
+      <h1>100 fake cameras.<br>One command.</h1>
       <p class="lede">
-        Check, inspect, watch and record real cameras — or stand up a fake one from an MP4.
-        A single ~1&nbsp;MB binary that copies packets instead of re-encoding them.
+        Turn an MP4 into a camera your player, recorder or VMS can connect to, log in to and
+        discover over ONVIF. A single ~1&nbsp;MB binary that copies packets instead of
+        re-encoding them, so you can run many on one machine.
       </p>
       <div class="install-box" onclick="copyCmd(this)">
         <span class="copied">copied to clipboard</span>
@@ -49,7 +50,11 @@
         <div class="terminal-title">camkit serve</div>
       </div>
       <div class="terminal-body">
-<pre id="hero-terminal"></pre>
+<pre id="hero-terminal"><span class="line" data-type><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-flag">--testsrc</span> <span class="sh-flag">--streams=</span><span class="sh-arg">100</span></span>
+<span class="line">testsrc 640x480@25: H264, 3.0 s, 25.00 fps</span>
+<span class="line">100 streams: <span class="c">rtsp://127.0.0.1:8554/live1</span> … <span class="c">rtsp://127.0.0.1:8554/live100</span></span></pre>
+        <div class="cam-wall" id="cam-wall" aria-hidden="true"></div>
+        <div class="cam-status"><span class="g">▶</span> <span class="w"><span id="cam-count">100</span> fake cameras</span> · 1 process · 1 port<br>Add <span class="sh-flag">--host 0.0.0.0 --onvif</span> and every one is ONVIF-discoverable on your network</div>
       </div>
     </div>
 
@@ -109,12 +114,20 @@
     <!-- Commands -->
     <section class="fade-in ruled">
       <div class="eyebrow">The toolkit</div>
-      <h2>Six commands. One binary.</h2>
+      <h2>Fakes cameras. Debugs real ones.</h2>
       <p class="section-desc">
-        Everything takes <code>--json</code> for scripts and agents. Nothing asks for input.
+        <code>serve</code> is the fake camera. The other five find, check, measure and record any
+        RTSP camera, fake or real. Everything takes <code>--json</code>, and nothing asks for input.
       </p>
 
       <div class="cmd-grid">
+        <div class="cmd-card">
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span></div>
+          <div class="cmd-desc">Be a camera. Serves an MP4 as an RTSP stream over TCP or UDP, to any number of players, with an optional login.</div>
+          <pre class="cmd-example"><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
+<span class="c">rtsp://127.0.0.1:8554/live</span></pre>
+        </div>
+
         <div class="cmd-card">
           <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">discover</span></div>
           <div class="cmd-desc">What's out there? Scans the network with ONVIF WS-Discovery and lists every camera that answers, with its address.</div>
@@ -149,13 +162,6 @@
           <div class="cmd-desc">Save it. Writes an MP4 without re-encoding, so the picture is untouched and the file is small.</div>
           <pre class="cmd-example"><span class="g">✓</span> saved clip.mp4 <span class="d">·</span> 30.0 s
 <span class="d">H.264, no re-encode, starts at a keyframe</span></pre>
-        </div>
-
-        <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span></div>
-          <div class="cmd-desc">Be a camera. Serves an MP4 as an RTSP stream over TCP or UDP, to any number of players, with an optional login.</div>
-          <pre class="cmd-example"><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
-<span class="c">rtsp://127.0.0.1:8554/live</span></pre>
         </div>
       </div>
 
@@ -221,7 +227,7 @@
         <a href="developers.html">For Developers</a>
         <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
-      <p>A small, dependency-free RTSP toolkit.</p>
+      <p>A small fake RTSP camera, with the tools to check real ones.</p>
     </footer>
   </div>
 
@@ -232,63 +238,69 @@
       if (copied) { copied.classList.add('show'); setTimeout(() => copied.classList.remove('show'), 1500); }
     }
 
-    // Hero terminal: camkit serve, then an ASCII colour-bar "frame" of the stream.
+    // Hero terminal: type the command, print its real output, then spawn the 100 cameras.
+    // The page holds the finished state, so without motion it simply stays as it is.
     (function() {
-      const el = document.getElementById('hero-terminal');
-      if (!el) return;
+      const term = document.getElementById('hero-terminal');
+      const wall = document.getElementById('cam-wall');
+      const count = document.getElementById('cam-count');
+      const TOTAL = 100;
 
-      const B = '██████';
-      const bar = [
-        { text: B, cls: 'w' }, { text: B, cls: 'y' }, { text: B, cls: 'c' },
-        { text: B, cls: 'g' }, { text: B, cls: 'b' }, { text: B, cls: 'r' }, { text: B, cls: 'd' },
-      ];
-
-      const lines = [
-        { text: '$ camkit serve --testsrc --loop', cls: 'cmd', pause: 500, typing: true,
-          html: '<span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-flag">--testsrc</span> <span class="sh-flag">--loop</span>' },
-        { text: '', pause: 220 },
-        { parts: [ { text: 'testsrc: ', cls: 'd' }, { text: 'H.264', cls: 'w' }, { text: ', 640x480, 25.00 fps', cls: 'd' } ], pause: 110 },
-        { text: 'rtsp://127.0.0.1:8554/live', cls: 'c', pause: 320 },
-        { text: '', pause: 140 },
-        { parts: bar, pause: 55 },
-        { parts: bar, pause: 55 },
-        { parts: bar, pause: 55 },
-        { parts: bar, pause: 55 },
-        { parts: bar, pause: 55 },
-        { parts: bar, pause: 160 },
-        { text: '', pause: 120 },
-        { parts: [ { text: '▶ ', cls: 'g' }, { text: 'streaming', cls: 'w' }, { text: '  ·  1 player  ·  25.0 fps  ·  ', cls: 'd' }, { text: 'live', cls: 'g' } ], pause: 0 },
-      ];
-
-      function makeSpan(text, cls) {
-        if (!cls) return document.createTextNode(text);
-        const s = document.createElement('span'); s.className = cls; s.textContent = text; return s;
+      const cams = [];
+      for (let i = 1; i <= TOTAL; i++) {
+        const cam = document.createElement('div');
+        cam.className = 'cam';
+        cam.title = 'rtsp://127.0.0.1:8554/live' + i;
+        cam.style.setProperty('--at', (-Math.random() * 3).toFixed(2) + 's');  // no two sweeps in step
+        const name = document.createElement('span');
+        name.textContent = i;
+        cam.appendChild(name);
+        wall.appendChild(cam);
+        cams.push(cam);
       }
-      function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-      async function typeText(parent, text, cls) {
-        const node = cls ? document.createElement('span') : null;
-        if (node) { node.className = cls; parent.appendChild(node); }
-        const target = node || parent;
-        for (let i = 0; i < text.length; i++) { target.textContent += text[i]; await sleep(26 + Math.random() * 26); }
-        return node;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      // Everything keeps its place while hidden, so nothing on the page moves as it appears.
+      const lines = [...term.querySelectorAll('.line')];
+      const keys = [];
+      const walk = document.createTreeWalker(lines[0], NodeFilter.SHOW_TEXT);
+      const texts = [];
+      while (walk.nextNode()) texts.push(walk.currentNode);
+      for (const text of texts) {
+        const letters = [...text.data].map(ch => {
+          const key = document.createElement('span');
+          key.textContent = ch;
+          return key;
+        });
+        keys.push(...letters);
+        text.replaceWith(...letters);
       }
+      const typed = keys.slice(2);  // the prompt is there from the start
+      typed.concat(lines.slice(1), cams).forEach(el => el.classList.add('off'));
+      count.textContent = 0;
+
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
       async function run() {
-        for (const line of lines) {
-          if (line.typing) {
-            const node = await typeText(el, line.text, line.cls);
-            if (node && line.html) node.innerHTML = line.html;  // swap plain typed text for highlighted tokens
-            el.appendChild(document.createTextNode('\n'));
-          }
-          else if (line.parts) { for (const part of line.parts) el.appendChild(makeSpan(part.text, part.cls)); el.appendChild(document.createTextNode('\n')); }
-          else { el.appendChild(makeSpan(line.text, line.cls)); el.appendChild(document.createTextNode('\n')); }
-          if (line.pause) await sleep(line.pause);
-        }
-        const cursor = document.createElement('span');
-        cursor.textContent = '█'; cursor.style.animation = 'blink 1s step-end infinite';
-        el.appendChild(document.createTextNode('$ ')); el.appendChild(cursor);
+        await sleep(400);
+        for (const key of typed) { key.classList.remove('off'); await sleep(24 + Math.random() * 30); }
+        await sleep(350);
+        for (const line of lines.slice(1)) { line.classList.remove('off'); await sleep(260); }
+
+        // The first few come up one by one, then they pour in.
+        const start = performance.now(), LENGTH = 2600;
+        let up = 0;
+        (function spawn(now) {
+          const t = Math.min(1, Math.max(0, now - start) / LENGTH);
+          const want = Math.round(TOTAL * t * t);
+          while (up < want) { cams[up].classList.remove('off'); cams[up].classList.add('spawn'); up++; }
+          count.textContent = up;
+          if (up < TOTAL) requestAnimationFrame(spawn);
+        })(start);
       }
-      const observer = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { observer.disconnect(); run(); } });
-      observer.observe(el);
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(e => e.isIntersecting)) { observer.disconnect(); run(); }
+      });
+      observer.observe(term);
     })();
 
     // Scroll-triggered fade-in

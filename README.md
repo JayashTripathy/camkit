@@ -1,45 +1,10 @@
 # camkit
 
-One small command for working with RTSP cameras: check, inspect, watch and record them, or fake
-one from an MP4 file. A single program of about 1 MB, with no ffmpeg or GStreamer.
+A fake RTSP camera in one command. `camkit serve` turns an MP4 file into a camera that players,
+recorders and video systems can connect to, log in to and discover over ONVIF. A single program of
+about 1 MB, with no ffmpeg or GStreamer.
 
-![camkit check finds a working login and video over TCP, but no video over UDP](docs/images/check.svg)
-
-| Command | What it does |
-|---|---|
-| `camkit discover` | Finds ONVIF cameras on the local network and shows their addresses |
-| `camkit check <URL>` | Finds out step by step why a camera does or does not work |
-| `camkit info <URL>` | Shows codec, size, frame rate, bitrate, keyframes and sound |
-| `camkit watch <URL>` | Measures how stable a stream is, every second, reconnecting when it breaks |
-| `camkit record <URL> <FILE>` | Saves a stream to an MP4 file, without encoding it again |
-| `camkit serve <FILE>` | Is a camera: serves an MP4 file as an RTSP stream |
-
-`camkit <COMMAND> --help` shows all options.
-
-## What people use it for
-
-- **Find the cameras on the network.** `camkit discover` lists the ONVIF cameras that answer a scan,
-  with each one's address, so you know what is there before you point `check` at it.
-- **Bring up a new camera.** It is plugged in but your recorder shows nothing. `camkit check <URL>`
-  says where it stops: no connection, a login it will not take, or video that never arrives.
-- **Choose TCP or UDP.** A camera that works at your desk freezes on the network. `check` tries
-  both and tells you which one delivers pictures, so you set the recorder the right way.
-- **Keep an eye on a flaky stream.** `camkit watch <URL> --time 3600` reports every second and
-  reconnects on its own, so you can leave it running and see when, and how often, the camera drops.
-- **Save what just happened.** `camkit record <URL> clip.mp4` keeps the stream exactly as the camera
-  sent it, without encoding it again, so the picture is untouched and the file is small.
-- **Work without a camera on your desk.** `camkit serve video.mp4 --loop` turns any MP4 into a
-  camera, so you can build and test a player, recorder or VMS against a real RTSP stream.
-- **Load-test with many cameras.** One lean process can fake a stream for any number of players,
-  which lets you ask how many cameras a player or recorder survives without buying the hardware.
-- **Use it in automated tests.** `camkit serve video.mp4 --port 0 --json` picks a free port and
-  prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
-
-## Is the stream stable?
-
-`camkit watch` prints a line every second, then a verdict:
-
-![camkit watch reports frame rate, bitrate, lost packets and gaps every second, then says the stream is stable](docs/images/watch.svg)
+It also has the tools to find, check, watch and record real cameras.
 
 ## A fake camera
 
@@ -80,6 +45,55 @@ login, if any, is the same for ONVIF and for the stream.
   all: each answers for itself, the way separate real cameras would.
 - `--advertise <IP>` sets the address to put in ONVIF replies, for the rare host where it cannot be
   worked out, such as behind Docker's network.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `camkit serve <FILE>` | Is a fake camera: serves an MP4 file as an RTSP stream |
+| `camkit discover` | Finds ONVIF cameras on the local network and shows their addresses |
+| `camkit check <URL>` | Finds out step by step why a camera does or does not work |
+| `camkit info <URL>` | Shows codec, size, frame rate, bitrate, keyframes and sound |
+| `camkit watch <URL>` | Measures how stable a stream is, every second, reconnecting when it breaks |
+| `camkit record <URL> <FILE>` | Saves a stream to an MP4 file, without encoding it again |
+
+`camkit <COMMAND> --help` shows all options.
+
+## What people use it for
+
+With a fake camera:
+
+- **Work without a camera on your desk.** `camkit serve video.mp4 --loop` turns any MP4 into a
+  camera, so you can build and test a player, recorder or VMS against a real RTSP stream.
+- **Load-test with many cameras.** One lean process can fake a stream for any number of players,
+  which lets you ask how many cameras a player or recorder survives without buying the hardware.
+- **Use it in automated tests.** `camkit serve video.mp4 --port 0 --json` picks a free port and
+  prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
+
+With a real one:
+
+- **Find the cameras on the network.** `camkit discover` lists the ONVIF cameras that answer a scan,
+  with each one's address, so you know what is there before you point `check` at it.
+- **Bring up a new camera.** It is plugged in but your recorder shows nothing. `camkit check <URL>`
+  says where it stops: no connection, a login it will not take, or video that never arrives.
+- **Choose TCP or UDP.** A camera that works at your desk freezes on the network. `check` tries
+  both and tells you which one delivers pictures, so you set the recorder the right way.
+- **Keep an eye on a flaky stream.** `camkit watch <URL> --time 3600` reports every second and
+  reconnects on its own, so you can leave it running and see when, and how often, the camera drops.
+- **Save what just happened.** `camkit record <URL> clip.mp4` keeps the stream exactly as the camera
+  sent it, without encoding it again, so the picture is untouched and the file is small.
+
+## Why does a camera not work?
+
+`camkit check` tries each step in turn and says where it stops:
+
+![camkit check finds a working login and video over TCP, but no video over UDP](docs/images/check.svg)
+
+## Is the stream stable?
+
+`camkit watch` prints a line every second, then a verdict:
+
+![camkit watch reports frame rate, bitrate, lost packets and gaps every second, then says the stream is stable](docs/images/watch.svg)
 
 ## Logins
 
