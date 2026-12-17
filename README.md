@@ -25,6 +25,22 @@ H.264 clip sent to one player:
 
 ![CPU per stream: ffmpeg re-encoding 23%, ffmpeg and VLC stream copy 0.7%, camkit serve 0.5%. Peak memory: 238, 51, 41 and 4 MB](docs/images/benchmark.svg)
 
+### Many cameras at once
+
+`--streams <N>` makes one `serve` into many cameras, all on one port, each with its own path:
+
+```console
+$ camkit serve video.mp4 --loop --streams 100
+video.mp4: H264, 10.0 s, 25.00 fps
+100 streams: rtsp://127.0.0.1:8554/live1 … rtsp://127.0.0.1:8554/live100
+```
+
+They share the one file. With `--loop`, each starts at a different point in it, so they do not all
+send a keyframe at the same moment. `--path cam` names them `/cam1`, `/cam2` and so on.
+
+`--testsrc` works too, with each camera's name drawn in its picture. Its video is not compressed,
+so use an MP4 file for large load tests.
+
 ## ONVIF discovery
 
 Many recorders and video systems add a camera by finding it on the network, not by being given its
@@ -41,8 +57,10 @@ login, if any, is the same for ONVIF and for the stream.
 
 - `--onvif-port <PORT>` sets the port of the ONVIF service [default: 8000]. Give each camera on a
   computer its own, as with `--port`.
-- Many fake cameras can run on one computer, each its own `serve`, and a single scan finds them
-  all: each answers for itself, the way separate real cameras would.
+- With `--streams <N>`, each camera is found on its own, and its ONVIF service has its own port,
+  counting up from `--onvif-port`.
+- Many fake cameras can run on one computer, from one `serve` or several, and a single scan finds
+  them all: each answers for itself, the way separate real cameras would.
 - `--advertise <IP>` sets the address to put in ONVIF replies, for the rare host where it cannot be
   worked out, such as behind Docker's network.
 
@@ -65,8 +83,9 @@ With a fake camera:
 
 - **Work without a camera on your desk.** `camkit serve video.mp4 --loop` turns any MP4 into a
   camera, so you can build and test a player, recorder or VMS against a real RTSP stream.
-- **Load-test with many cameras.** One lean process can fake a stream for any number of players,
-  which lets you ask how many cameras a player or recorder survives without buying the hardware.
+- **Load-test with many cameras.** `camkit serve video.mp4 --loop --streams 100` is a hundred
+  cameras in one lean process, so you can find out how many a player or recorder survives without
+  buying the hardware.
 - **Use it in automated tests.** `camkit serve video.mp4 --port 0 --json` picks a free port and
   prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
 
@@ -118,6 +137,7 @@ $ camkit check rtsp://192.168.1.10/stream1 --json
   and `kill`, after which `record` and `watch` still finish the file and print their result.
 - `watch` exits with `0` even if the stream broke; see `stable` in its last line.
 - `serve --port 0 --json` picks a free port and prints the URL in its first line, `"event":"ready"`.
+  With `--streams`, there is one such line for each camera.
 
 | `error.code` | Meaning |
 |---|---|
