@@ -1,5 +1,6 @@
 //! `rtsp record`: saves a stream to an MP4 file, as the camera sent it.
 
+use crate::color;
 use crate::json::object;
 use crate::media::{Codec, Frame};
 use crate::mux;
@@ -67,16 +68,23 @@ pub async fn run(
         say!("{result}");
     } else {
         say!(
-            "{name}: {video}, {:.1} s, {} frames, {:.1} MB",
+            "{}: {video}, {:.1} s, {} frames, {:.1} MB",
+            color::bold(&name),
             saved.seconds,
             saved.frames,
             saved.bytes as f64 / 1e6
         );
         if saved.damaged > 0 {
-            say!("{} frames are damaged, as {lost} packets were lost.", saved.damaged);
+            say!(
+                "{}",
+                color::warn(format!(
+                    "{} frames are damaged, as {lost} packets were lost.",
+                    saved.damaged
+                ))
+            );
         }
         if let Some(problem) = problem {
-            eprintln!("stopped early: {problem}");
+            eprintln!("{}", color::bad(format!("stopped early: {problem}")).on_stderr());
         }
     }
     Ok(problem.is_none())
@@ -145,7 +153,11 @@ async fn receive(
         writer.add(frame, codec).map_err(cannot_write)?;
         if shows_progress && shown.elapsed() > Duration::from_secs(1) {
             shown = Instant::now();
-            eprint!("\rrecorded {:.0} s; Ctrl-C to stop ", length.as_secs_f32());
+            eprint!(
+                "\r{} ",
+                color::dim(format!("recorded {:.0} s; Ctrl-C to stop", length.as_secs_f32()))
+                    .on_stderr()
+            );
         }
     }
     Ok("stopped")

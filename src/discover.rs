@@ -2,6 +2,7 @@
 //! WS-Discovery probe to the ONVIF multicast group and lists every camera that answers, with the
 //! address of its device service.
 
+use crate::color;
 use crate::json::{object, Json};
 use crate::onvif::{self, DISCOVERY_PORT, MULTICAST};
 use crate::problem::Problem;
@@ -29,7 +30,10 @@ pub async fn run(time: Option<Duration>, is_json: bool) -> Result<(), Problem> {
     socket.set_multicast_loop_v4(true).ok();
 
     if !is_json {
-        say!("Scanning for ONVIF cameras for {} s…", wait.as_secs().max(1));
+        say!(
+            "{}",
+            color::dim(format!("Scanning for ONVIF cameras for {} s…", wait.as_secs().max(1)))
+        );
     }
 
     // Send the probe twice: UDP may drop it, and a camera may miss the first.
@@ -83,29 +87,32 @@ fn report(cameras: &[Camera], is_json: bool) {
     for camera in cameras {
         let found = &camera.found;
         let name = found.name.as_deref().unwrap_or("(no name given)");
-        say!("{}  {name}", address_of(camera));
+        say!("{}  {name}", color::bold(color::url(address_of(camera))));
         if let Some(hardware) = &found.hardware {
-            say!("    model:    {hardware}");
+            say!("    {} {hardware}", color::dim("model:   "));
         }
         if let Some(location) = &found.location {
-            say!("    location: {location}");
+            say!("    {} {location}", color::dim("location:"));
         }
         match found.xaddrs.first() {
-            Some(xaddr) => say!("    {xaddr}"),
-            None => say!("    (gave no device-service address)"),
+            Some(xaddr) => say!("    {}", color::url(xaddr)),
+            None => say!("    {}", color::dim("(gave no device-service address)")),
         }
     }
     say!("");
     match cameras.len() {
         0 => {
-            say!("No ONVIF cameras answered.");
+            say!("{}", color::warn("No ONVIF cameras answered."));
             say!(
-                "They may be on another subnet, or multicast may be blocked. A camera you can \
-                 reach by address still works with `rtsp check rtsp://…`."
+                "{}",
+                color::dim(
+                    "They may be on another subnet, or multicast may be blocked. A camera you can \
+                     reach by address still works with `rtsp check rtsp://…`."
+                )
             );
         }
-        1 => say!("Found 1 camera."),
-        n => say!("Found {n} cameras."),
+        1 => say!("{}", color::ok("Found 1 camera.")),
+        n => say!("{}", color::ok(format!("Found {n} cameras."))),
     }
 }
 

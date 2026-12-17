@@ -4,6 +4,7 @@ mod address;
 mod auth;
 mod check;
 mod client;
+mod color;
 mod discover;
 mod info;
 mod json;
@@ -464,7 +465,11 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             let video = serve::mp4::open(file)
                 .map_err(|e| Problem::File(format!("{}: {e}", file.display())))?;
             if video.is_cut_off {
-                eprintln!("warning: {} is cut off; serving the part that is there", file.display());
+                eprintln!(
+                    "{}: {} is cut off; serving the part that is there",
+                    color::warn("warning").on_stderr(),
+                    file.display()
+                );
             }
             Some((file.clone(), Arc::new(video)))
         }
@@ -548,19 +553,24 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
         let video = &streams[0].video;
         let seconds = video.duration as f64 / f64::from(video.timescale);
         let fps = video.frames.len() as f64 / seconds;
-        say!("{name}: {:?}, {seconds:.1} s, {fps:.2} fps", video.codec);
+        say!("{}: {:?}, {seconds:.1} s, {fps:.2} fps", color::bold(&name), video.codec);
         if is_public {
             let who = if options.login.is_some() { "with the login" } else { "without a login" };
-            say!("Anyone on your network can watch {who}, at this computer's address.");
+            say!(
+                "{}",
+                color::warn(format!(
+                    "Anyone on your network can watch {who}, at this computer's address."
+                ))
+            );
         } else if options.login.is_some() {
             say!("Players need the login you gave.");
         }
         match streams.as_slice() {
-            [one] => say!("rtsp://{address}{}", one.path),
+            [one] => say!("{}", color::url(format!("rtsp://{address}{}", one.path))),
             [first, .., last] => say!(
-                "{count} streams: rtsp://{address}{} … rtsp://{address}{}",
-                first.path,
-                last.path
+                "{count} streams: {} … {}",
+                color::url(format!("rtsp://{address}{}", first.path)),
+                color::url(format!("rtsp://{address}{}", last.path)),
             ),
             [] => {}
         }
@@ -649,14 +659,18 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             match started.ports.as_slice() {
                 [port] if started.discovery => {
                     say!(
-                        "ONVIF: discoverable on your network; device service at {}",
-                        service(port)
+                        "{} {}; device service at {}",
+                        color::bold("ONVIF:"),
+                        color::ok("discoverable on your network"),
+                        color::url(service(port))
                     );
                 }
                 [port] => {
                     say!(
-                        "ONVIF: service at {} (discovery off; add the camera by this address)",
-                        service(port)
+                        "{} service at {} {}",
+                        color::bold("ONVIF:"),
+                        color::url(service(port)),
+                        color::dim("(discovery off; add the camera by this address)")
                     );
                 }
                 [first, .., last] => {
@@ -665,9 +679,10 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
                         false => "discovery off; add each by its address",
                     };
                     say!(
-                        "ONVIF: {} cameras {how}; device services on ports {first}–{last} at {}",
+                        "{} {} cameras {how}; device services on ports {first}–{last} at {}",
+                        color::bold("ONVIF:"),
                         started.ports.len(),
-                        address.ip()
+                        color::url(address.ip())
                     );
                 }
                 [] => {}
@@ -704,9 +719,9 @@ async fn main() -> ExitCode {
     if is_json {
         say!("{}", object! { "ok" => false, "error" => code });
     } else {
-        eprintln!("error: {}", problem.0);
+        eprintln!("{}: {}", color::bad("error").on_stderr(), problem.0);
         if let Some(advice) = problem.1 {
-            eprintln!("{advice}");
+            eprintln!("{}", color::dim(advice).on_stderr());
         }
     }
     ExitCode::from(exit)
