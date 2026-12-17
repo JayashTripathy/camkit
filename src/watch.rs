@@ -1,5 +1,6 @@
 //! `rtsp watch`: measures how stable a stream is, reconnecting when it breaks.
 
+use crate::color;
 use crate::json::{object, Json};
 use crate::playing::{describe, Playing, Source};
 use crate::problem::Problem;
@@ -72,7 +73,11 @@ pub async fn run(
                     "video" => what,
                 }
             ),
-            false => say!("{:>6.0} s  connected: {what}", started.elapsed().as_secs_f32()),
+            false => say!(
+                "{}  {}: {what}",
+                color::dim(format!("{:>6.0} s", started.elapsed().as_secs_f32())),
+                color::ok("connected")
+            ),
         }
     };
     let failed = |event: &str, problem: &Problem| match is_json {
@@ -84,7 +89,11 @@ pub async fn run(
                 "error" => problem.json(),
             }
         ),
-        false => say!("{:>6.0} s  {event}: {problem}", started.elapsed().as_secs_f32()),
+        false => say!(
+            "{}  {}: {problem}",
+            color::dim(format!("{:>6.0} s", started.elapsed().as_secs_f32())),
+            color::bad(event)
+        ),
     };
     connected(&first);
 
@@ -167,12 +176,13 @@ pub async fn run(
                 say!("{}", now.json("sample", started.elapsed(), time));
             } else {
                 let (fps, kbps) = now.rates(time);
+                let lost = format!("lost {}", now.lost);
+                let lost = if now.lost == 0 { color::dim(lost) } else { color::bad(lost) };
                 say!(
-                    "{:>6.0} s  {fps:>5.1} fps  {:>6.2} Mbit/s  lost {}  longest gap {} ms",
-                    started.elapsed().as_secs_f32(),
+                    "{}  {fps:>5.1} fps  {:>6.2} Mbit/s  {lost}  {}",
+                    color::dim(format!("{:>6.0} s", started.elapsed().as_secs_f32())),
                     kbps / 1000.0,
-                    now.lost,
-                    now.longest_gap.as_millis(),
+                    color::dim(format!("longest gap {} ms", now.longest_gap.as_millis())),
                 );
             }
             total.add(&now);
@@ -206,9 +216,12 @@ pub async fn run(
         say!("{summary}");
     } else {
         let (fps, kbps) = total.rates(time);
+        let verdict = match is_stable {
+            true => color::bold(color::ok("Stable")),
+            false => color::bold(color::bad("Not stable")),
+        };
         say!(
-            "\n{} in {:.0} s: {} frames, {fps:.1} fps, {:.2} Mbit/s",
-            if is_stable { "Stable" } else { "Not stable" },
+            "\n{verdict} in {:.0} s: {} frames, {fps:.1} fps, {:.2} Mbit/s",
             time.as_secs_f32(),
             total.frames,
             kbps / 1000.0,

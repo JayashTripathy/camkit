@@ -1,5 +1,6 @@
 //! `rtsp info`: what a stream is, as the camera says and as measured.
 
+use crate::color;
 use crate::json::{object, Json};
 use crate::playing::{describe, describe_sound, video_json, Playing, Source};
 use crate::problem::Problem;
@@ -73,27 +74,28 @@ pub async fn run(source: &Source, is_json: bool) -> Result<(), Problem> {
         };
         say!("{result}");
     } else {
-        say!("URL        {}", source.address.url);
+        let label = |text| color::dim(text);
+        say!("{}{}", label("URL        "), color::url(&source.address.url));
         if let Some(server) = playing.server() {
-            say!("Server     {server}");
+            say!("{}{server}", label("Server     "));
         }
-        say!("Login      {}", playing.login_kind().unwrap_or("none"));
-        say!("Video      {}", describe(&playing.video, picture.as_ref()));
+        say!("{}{}", label("Login      "), playing.login_kind().unwrap_or("none"));
+        say!("{}{}", label("Video      "), color::bold(describe(&playing.video, picture.as_ref())));
         if let (Some(fps), Some(kbps)) = (fps, kbps) {
-            say!("Rate       {fps:.2} fps, {:.2} Mbit/s", kbps / 1000.0);
+            say!("{}{fps:.2} fps, {:.2} Mbit/s", label("Rate       "), kbps / 1000.0);
         }
         match interval {
-            Some(seconds) => say!("Keyframes  every {seconds:.1} s"),
-            None if keyframes.is_empty() => say!("Keyframes  none seen"),
-            None => say!("Keyframes  one seen in {seconds:.0} s"),
+            Some(seconds) => say!("{}every {seconds:.1} s", label("Keyframes  ")),
+            None if keyframes.is_empty() => say!("{}none seen", label("Keyframes  ")),
+            None => say!("{}one seen in {seconds:.0} s", label("Keyframes  ")),
         }
-        say!("B-frames   {}", if has_b_frames { "yes" } else { "no" });
+        say!("{}{}", label("B-frames   "), if has_b_frames { "yes" } else { "no" });
         let sounds: Vec<String> = sounds().map(describe_sound).collect();
         let sounds = match sounds.is_empty() {
             true => "none".into(),
             false => sounds.join("; "),
         };
-        say!("Audio      {sounds}");
+        say!("{}{sounds}", label("Audio      "));
     }
     playing.close().await;
     Ok(())

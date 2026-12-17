@@ -2,6 +2,7 @@
 
 use crate::address::Address;
 use crate::client::{Client, Transport};
+use crate::color;
 use crate::json::{object, Json};
 use crate::playing::{describe, video_json, Playing, Source};
 use crate::problem::Problem;
@@ -40,7 +41,13 @@ impl Report {
         problem: Option<&Problem>,
     ) {
         if !self.is_json {
-            say!("{mark} {name:<8} {message}");
+            let mark = match result {
+                "ok" => color::ok(mark),
+                "failed" => color::bad(mark),
+                "warning" => color::warn(mark),
+                _ => color::url(mark),
+            };
+            say!("{mark} {} {message}", color::dim(format!("{name:<8}")));
         }
         self.steps.push(object! {
             "name" => name,
@@ -79,12 +86,12 @@ pub async fn run(
     match &result {
         Ok(works) => {
             let names: Vec<&str> = works.iter().map(|transport| transport.name()).collect();
-            say!("\nThe stream works over {}.", names.join(" and "));
+            say!("\n{}", color::ok(format!("The stream works over {}.", names.join(" and "))));
         }
         Err(problem) => {
-            say!("\nThe stream does not work: {problem}.");
+            say!("\n{}", color::bad(format!("The stream does not work: {problem}.")));
             if let Some(advice) = problem.advice() {
-                say!("{advice}");
+                say!("{}", color::dim(advice));
             }
         }
     }
