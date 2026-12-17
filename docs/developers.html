@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>rtsp-tools — for developers</title>
-  <meta name="description" content="Using rtsp-tools from scripts and AI agents: --json output, stable error codes, exit codes, and ONVIF integration for recorders and VMS.">
+  <title>camkit — for developers</title>
+  <meta name="description" content="Using camkit from scripts and AI agents: --json output, stable error codes, exit codes, and ONVIF integration for recorders and VMS.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,12 +13,12 @@
 <body>
   <nav>
     <div class="nav-inner">
-      <a class="logo" href="index.html">rtsp-tools</a>
+      <a class="logo" href="index.html">camkit</a>
       <div class="links">
         <a href="index.html">Features</a>
         <a href="benchmarks.html">Benchmarks</a>
         <a href="developers.html" class="active">For Developers</a>
-        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+        <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
     </div>
   </nav>
@@ -33,7 +33,7 @@
         plainly what happened — so a shell loop or an AI agent gets the same straight answer a person
         does.
       </p>
-      <pre><code>$ <span class="sh-bin">rtsp</span> <span class="sh-sub">check</span> <span class="sh-arg">rtsp://192.168.1.10/stream1</span> <span class="sh-flag">--json</span>
+      <pre><code>$ <span class="sh-bin">camkit</span> <span class="sh-sub">check</span> <span class="sh-arg">rtsp://192.168.1.10/stream1</span> <span class="sh-flag">--json</span>
 {"ok":false,"error":{"code":"login_needed","message":"the camera wants a login","advice":"Put the login in the URL, ..."}}</code></pre>
     </section>
 
@@ -84,13 +84,13 @@
       <p class="section-desc">
         Many recorders and video systems add a camera by finding it on the network, not by being
         given its URL. With <code>--onvif</code>, a fake camera answers ONVIF, so they discover and
-        add it the same way — then pull the RTSP stream <code>rtsp serve</code> already serves. It is
+        add it the same way — then pull the RTSP stream <code>camkit serve</code> already serves. It is
         deliberately small: WS-Discovery plus just enough of the device and media services to walk a
         client from a probe to <code>GetStreamUri</code>. No XML or SOAP library; the binary stays
         ~1&nbsp;MB.
       </p>
-      <pre><code><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>                      <span class="c"># found by a scan</span>
-<span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span> <span class="sh-flag">--login</span> <span class="sh-arg">admin:secret</span></code></pre>
+      <pre><code><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>                      <span class="c"># found by a scan</span>
+<span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span> <span class="sh-flag">--login</span> <span class="sh-arg">admin:secret</span></code></pre>
 
       <h3>From a probe to the stream</h3>
       <div class="flow-card">
@@ -178,7 +178,7 @@ onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
       <div class="foot-links">
         <a href="index.html">Features</a>
         <a href="benchmarks.html">Benchmarks</a>
-        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+        <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
       <p>A small, dependency-free RTSP toolkit.</p>
     </footer>

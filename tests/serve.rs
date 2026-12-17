@@ -15,7 +15,7 @@ struct Server {
 
 impl Server {
     fn start(clip: &str, options: &[&str]) -> Self {
-        let mut process = Command::new(env!("CARGO_BIN_EXE_rtsp"))
+        let mut process = Command::new(env!("CARGO_BIN_EXE_camkit"))
             .args(["serve", &file(clip), "--port", "0", "--path", "cam/1"])
             .args(options)
             .stdout(Stdio::piped())
@@ -169,14 +169,14 @@ fn requests_get_the_right_answers() {
 
 #[test]
 fn bad_files_are_explained() {
-    let folder = std::env::temp_dir().join(format!("rtsp-tools-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("camkit-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("bad.mp4");
     let good = std::fs::read(file("h264.mp4")).unwrap();
     let error = |bytes: &[u8]| {
         std::fs::write(&path, bytes).unwrap();
         // Nothing can listen here, so a file that is accepted also ends with an error.
-        let output = Command::new(env!("CARGO_BIN_EXE_rtsp"))
+        let output = Command::new(env!("CARGO_BIN_EXE_camkit"))
             .arg("serve")
             .arg(&path)
             .args(["--host", "192.0.2.1"])

@@ -1,4 +1,4 @@
-/* rtsp-tools docs — shared terminal theme.
+/* camkit docs — shared terminal theme.
    Monospace throughout, near-black surfaces, a single green-phosphor accent,
    no blue. One source of truth for every page. */
 
@@ -152,10 +152,10 @@ section .section-desc { font-size: 15px; color: var(--dim); margin-bottom: 34px;
 .side-label.lean-label { color: var(--accent); }
 .side-label.lean-label::before { background: var(--accent); box-shadow: 0 0 8px var(--accent-line); }
 
-/* ---- rtsp command syntax highlight (shared) ----
-   One scheme everywhere an `rtsp …` command appears:
+/* ---- camkit command syntax highlight (shared) ----
+   One scheme everywhere a `camkit …` command appears:
    binary = green phosphor, subcommand = bold white, flags = amber, args = cyan. */
-.sh-bin  { color: var(--accent);  font-weight: 600; }  /* the rtsp binary   */
+.sh-bin  { color: var(--accent);  font-weight: 600; }  /* the camkit binary   */
 .sh-sub  { color: var(--heading); font-weight: 600; }  /* discover / serve… */
 .sh-flag { color: var(--t-blue);  }                    /* --loop, --json    */
 .sh-arg  { color: var(--t-cyan);  }                    /* paths / values    */

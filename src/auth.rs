@@ -107,7 +107,7 @@ pub fn is_allowed(login: &Login, header: &str, method: &str, url: &str, nonce: &
         && field("response") == login.digest(REALM, &middle, method, url)
 }
 
-const REALM: &str = "rtsp-tools";
+const REALM: &str = "camkit";
 
 /// For a server: the headers that ask for a login.
 pub fn ask(nonce: &str) -> String {

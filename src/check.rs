@@ -1,4 +1,4 @@
-//! `rtsp check`: finds out step by step why a camera does or does not work.
+//! `camkit check`: finds out step by step why a camera does or does not work.
 
 use crate::address::Address;
 use crate::client::{Client, Transport};

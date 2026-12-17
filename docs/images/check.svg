@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" width="860" height="292" role="img" font-family="'JetBrains Mono','SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace">
-<title>rtsp check finds a working login and video over TCP, and no video over UDP</title>
+<title>camkit check finds a working login and video over TCP, and no video over UDP</title>
 <rect x="0.5" y="0.5" width="859" height="291" rx="10" fill="#0b0b0d" stroke="#37373d"/>
 <path d="M1 34V10.5a9.5 9.5 0 0 1 9.5-9.5H849.5a9.5 9.5 0 0 1 9.5 9.5V34z" fill="#17171a"/>
 <path d="M1 34.5H859" stroke="#242428"/>
 <circle cx="20" cy="18" r="5.5" fill="#37373d"/>
 <circle cx="39" cy="18" r="5.5" fill="#37373d"/>
 <circle cx="58" cy="18" r="5.5" fill="#37373d"/>
-<text x="430.0" y="22" fill="#8a8a93" font-size="12" text-anchor="middle">rtsp check</text>
+<text x="430.0" y="22" fill="#8a8a93" font-size="12" text-anchor="middle">camkit check</text>
 <text x="22.0" y="64.0" fill="#8a8a93" font-size="14" textLength="8.4" lengthAdjust="spacingAndGlyphs">$</text>
-<text x="38.8" y="64.0" fill="#4ade80" font-size="14" font-weight="700" textLength="33.6" lengthAdjust="spacingAndGlyphs">rtsp</text>
-<text x="80.8" y="64.0" fill="#f3f3f6" font-size="14" textLength="42.0" lengthAdjust="spacingAndGlyphs">check</text>
-<text x="131.2" y="64.0" fill="#cbcbd2" font-size="14" textLength="352.8" lengthAdjust="spacingAndGlyphs">&#x27;rtsp://admin:secret@192.168.1.10/stream1&#x27;</text>
+<text x="38.8" y="64.0" fill="#4ade80" font-size="14" font-weight="700" textLength="50.4" lengthAdjust="spacingAndGlyphs">camkit</text>
+<text x="97.6" y="64.0" fill="#f3f3f6" font-size="14" textLength="42.0" lengthAdjust="spacingAndGlyphs">check</text>
+<text x="148.0" y="64.0" fill="#cbcbd2" font-size="14" textLength="352.8" lengthAdjust="spacingAndGlyphs">&#x27;rtsp://admin:secret@192.168.1.10/stream1&#x27;</text>
 <text x="22.0" y="87.0" fill="#4ade80" font-size="14" textLength="8.4" lengthAdjust="spacingAndGlyphs">✓</text>
 <text x="38.8" y="87.0" fill="#8a8a93" font-size="14" textLength="58.8" lengthAdjust="spacingAndGlyphs">connect</text>
 <text x="114.4" y="87.0" fill="#cbcbd2" font-size="14" textLength="336.0" lengthAdjust="spacingAndGlyphs">192.168.1.10 port 554 answers after 3 ms</text>

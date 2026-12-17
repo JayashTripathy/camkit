@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>rtsp-tools — Benchmarks</title>
+  <title>camkit — Benchmarks</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,12 +12,12 @@
 <body>
   <nav>
     <div class="nav-inner">
-      <a class="logo" href="index.html">rtsp-tools</a>
+      <a class="logo" href="index.html">camkit</a>
       <div class="links">
         <a href="index.html">Features</a>
         <a href="benchmarks.html" class="active">Benchmarks</a>
         <a href="developers.html">For Developers</a>
-        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+        <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
     </div>
   </nav>
@@ -30,7 +30,7 @@
       <p class="section-desc">
         When you load-test an RTSP player or recorder, the fake cameras run on the same machine, so
         every core and gigabyte they take is one the thing under test cannot use. This compares
-        <code>rtsp serve</code> against the usual ways people stand up a fake RTSP source: one
+        <code>camkit serve</code> against the usual ways people stand up a fake RTSP source: one
         <code>1280&times;720&nbsp;@&nbsp;25fps</code> H.264 clip, streamed in real time to one player.
       </p>
 
@@ -73,7 +73,7 @@
           <div class="bench-bar-track"><div class="bench-bar neutral" data-width="3">0.7%</div></div>
         </div>
         <div class="bench-row">
-          <div class="bench-label"><span class="name">rtsp serve (this repo)</span><span class="value">0.5%</span></div>
+          <div class="bench-label"><span class="name">camkit serve (this repo)</span><span class="value">0.5%</span></div>
           <div class="bench-bar-track"><div class="bench-bar accent" data-width="2.2">0.5%</div></div>
         </div>
         <div class="bench-multiplier">~30&times; cheaper than re-encoding; a wash with the other copy tools.</div>
@@ -103,14 +103,14 @@
           <div class="bench-bar-track"><div class="bench-bar neutral" data-width="17">41 MB</div></div>
         </div>
         <div class="bench-row">
-          <div class="bench-label"><span class="name">rtsp serve</span><span class="value">4 MB</span></div>
+          <div class="bench-label"><span class="name">camkit serve</span><span class="value">4 MB</span></div>
           <div class="bench-bar-track"><div class="bench-bar accent" data-width="1.7">4 MB</div></div>
         </div>
       </div>
 
       <div class="metric-vs">
         <div class="metric-card baseline"><div class="metric-number">238 MB</div><div class="metric-label">ffmpeg re-encode<br>per stream</div></div>
-        <div class="metric-card best"><div class="metric-number">4 MB</div><div class="metric-label">rtsp serve<br>per stream</div></div>
+        <div class="metric-card best"><div class="metric-number">4 MB</div><div class="metric-label">camkit serve<br>per stream</div></div>
       </div>
     </section>
 
@@ -120,7 +120,7 @@
       <h2>Projected to scale</h2>
       <p class="section-desc">
         The per-stream figures projected onto a typical 16-core / 32&nbsp;GB host. "Encode" tools hit
-        a CPU wall; "copy" tools hit a memory wall. <code>rtsp serve</code> hits neither first.
+        a CPU wall; "copy" tools hit a memory wall. <code>camkit serve</code> hits neither first.
       </p>
 
       <div class="bench-group">
@@ -137,13 +137,13 @@
           <div class="bench-bar-track"><div class="bench-bar neutral" data-width="25">~750</div></div>
         </div>
         <div class="bench-row">
-          <div class="bench-label"><span class="name">rtsp serve</span><span class="value">~3000+ streams &middot; CPU, far later</span></div>
+          <div class="bench-label"><span class="name">camkit serve</span><span class="value">~3000+ streams &middot; CPU, far later</span></div>
           <div class="bench-bar-track"><div class="bench-bar accent" data-width="100">~3000+</div></div>
         </div>
       </div>
 
       <div class="insight">
-        <code>rtsp serve</code> is also the only one where one process can serve many players: 16
+        <code>camkit serve</code> is also the only one where one process can serve many players: 16
         players off a single server used ~4% of a core total and 6&nbsp;MB RSS — ~0.25% per player
         and almost no extra memory. So the real-world footprint is lower still when several fake
         cameras share a clip.
@@ -162,11 +162,11 @@
           <tr><td>ffmpeg — re-encode</td><td class="num">23%</td><td class="num">238 MB</td><td>yes</td><td>sender only</td></tr>
           <tr><td>ffmpeg — stream-copy</td><td class="num">0.7%</td><td class="num">51 MB</td><td>no</td><td>sender only</td></tr>
           <tr><td>VLC 3.0 — RTSP out, copy</td><td class="num">0.7%</td><td class="num">41 MB</td><td>no</td><td>yes</td></tr>
-          <tr class="highlight"><td>rtsp serve (this repo)</td><td class="num">0.5%</td><td class="num">4 MB</td><td>no</td><td>yes</td></tr>
+          <tr class="highlight"><td>camkit serve (this repo)</td><td class="num">0.5%</td><td class="num">4 MB</td><td>no</td><td>yes</td></tr>
         </tbody>
       </table>
       <div class="insight">
-        ffmpeg <code>-c copy</code>, VLC and <code>rtsp serve</code> all do the same work — read
+        ffmpeg <code>-c copy</code>, VLC and <code>camkit serve</code> all do the same work — read
         stored packets, wrap them in RTP, pace them to the socket — so CPU is a wash. The gap is
         footprint: a single ~1&nbsp;MB static binary that does <code>seek + read + packetize</code>
         with a small buffer, versus loading libav* or VLC's module tree.
@@ -183,10 +183,10 @@
       </p>
       <ul style="font-size:14px; color:var(--dim); line-height:2; list-style:none;">
         <li><strong style="color:var(--fg)">Host:</strong> a mid-range 8-core x86-64 Linux desktop with 32&nbsp;GB RAM.</li>
-        <li><strong style="color:var(--fg)">Tools:</strong> recent ffmpeg and VLC releases; <code>rtsp</code> built in release mode (LTO, <code>codegen-units=1</code>, stripped — ~1&nbsp;MB).</li>
+        <li><strong style="color:var(--fg)">Tools:</strong> recent ffmpeg and VLC releases; <code>camkit</code> built in release mode (LTO, <code>codegen-units=1</code>, stripped — ~1&nbsp;MB).</li>
         <li><strong style="color:var(--fg)">CPU:</strong> <code>utime+stime</code> from <code>/proc/&lt;pid&gt;/stat</code> over 6 s — true CPU time, not <code>ps</code>'s lifetime average.</li>
         <li><strong style="color:var(--fg)">RSS:</strong> peak of <code>/proc/&lt;pid&gt;/statm</code> over the window.</li>
-        <li>Each server streams in real time, with a real player (<code>rtsp watch</code>) pulling the copy-class servers so they actually do work.</li>
+        <li>Each server streams in real time, with a real player (<code>camkit watch</code>) pulling the copy-class servers so they actually do work.</li>
       </ul>
       <pre><code>ffmpeg -f lavfi -i testsrc2=size=1280x720:rate=25 -t 10 \
   -c:v libx264 -g 25 -bf 0 clip.mp4</code></pre>
@@ -199,7 +199,7 @@
       <div class="foot-links">
         <a href="index.html">Features</a>
         <a href="developers.html">For Developers</a>
-        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+        <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
     </footer>
   </div>

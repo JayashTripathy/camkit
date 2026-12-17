@@ -1,4 +1,4 @@
-//! `rtsp watch`: measures how stable a stream is, reconnecting when it breaks.
+//! `camkit watch`: measures how stable a stream is, reconnecting when it breaks.
 
 use crate::color;
 use crate::json::{object, Json};

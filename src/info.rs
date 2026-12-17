@@ -1,4 +1,4 @@
-//! `rtsp info`: what a stream is, as the camera says and as measured.
+//! `camkit info`: what a stream is, as the camera says and as measured.
 
 use crate::color;
 use crate::json::{object, Json};

@@ -36,7 +36,7 @@ jobs:
 
           Add a short bullet under `## [Unreleased]` describing the user-visible
           or maintenance change. Keep it concise and written for the person who
-          uses `rtsp`, not for the diff.
+          uses `camkit`, not for the diff.
           MSG
 
           echo "::error::Please add a CHANGELOG.md entry for this PR."

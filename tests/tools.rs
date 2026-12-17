@@ -1,4 +1,4 @@
-//! Runs the commands that watch cameras, against `rtsp serve` and against bad servers.
+//! Runs the commands that watch cameras, against `camkit serve` and against bad servers.
 
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -6,16 +6,20 @@ use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-const RTSP: &str = env!("CARGO_BIN_EXE_rtsp");
+const CAMKIT: &str = env!("CARGO_BIN_EXE_camkit");
 
 fn clip(name: &str) -> String {
     format!("{}/tests/data/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
 /// Runs a command with `--json`. Returns its exit code and lines.
-fn rtsp(arguments: &[&str]) -> (i32, Vec<Value>) {
-    let output =
-        Command::new(RTSP).args(arguments).arg("--json").env_remove("RTSP_LOGIN").output().unwrap();
+fn camkit(arguments: &[&str]) -> (i32, Vec<Value>) {
+    let output = Command::new(CAMKIT)
+        .args(arguments)
+        .arg("--json")
+        .env_remove("RTSP_LOGIN")
+        .output()
+        .unwrap();
     let text = String::from_utf8(output.stdout).unwrap();
     let lines = text.lines().map(|line| serde_json::from_str(line).expect(line));
     (output.status.code().unwrap(), lines.collect())
@@ -32,7 +36,7 @@ impl Camera {
             true => name.to_string(),
             false => clip(name),
         };
-        let mut process = Command::new(RTSP)
+        let mut process = Command::new(CAMKIT)
             .args(["serve", &file, "--port", "0", "--json"])
             .args(options)
             .stdout(Stdio::piped())
@@ -98,7 +102,7 @@ const UDP: &str = "RTSP/1.0 200 OK\r\nCSeq: CSEQ\r\nSession: 1\r\n\
 #[test]
 fn check_finds_what_is_wrong() {
     let camera = Camera::start("h264.mp4", &["--loop", "--login", "admin:p@ss:1#"]);
-    let (code, results) = rtsp(&["check", &camera.with_login("admin:p@ss:1#")]);
+    let (code, results) = camkit(&["check", &camera.with_login("admin:p@ss:1#")]);
     let result = &results[0];
     assert_eq!(code, 0);
     assert_eq!(
@@ -127,7 +131,7 @@ fn check_finds_what_is_wrong() {
         (bad_camera(&[OK, VIDEO, OK, OK]), "no_data"),
         (bad_camera(&[OK, "RTSP/1.0 503 Busy\r\nCSeq: CSEQ\r\n\r\n"]), "rejected"),
     ] {
-        let (code, results) = rtsp(&["check", &url, "--timeout", "1"]);
+        let (code, results) = camkit(&["check", &url, "--timeout", "1"]);
         assert_eq!(code, 1, "{problem}");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0]["ok"], false);
@@ -138,7 +142,7 @@ fn check_finds_what_is_wrong() {
 #[test]
 fn check_tells_udp_that_is_blocked() {
     let url = bad_camera(&[OK, VIDEO, UDP, OK]);
-    let (_, results) = rtsp(&["check", &url, "--udp", "--timeout", "1"]);
+    let (_, results) = camkit(&["check", &url, "--udp", "--timeout", "1"]);
     let error = &results[0]["error"];
     assert_eq!(error["code"], "no_data");
     assert!(error["advice"].as_str().unwrap().contains("firewall"), "{error}");
@@ -149,7 +153,7 @@ fn info_measures() {
     for (name, codec) in [("h264.mp4", "H.264"), ("h265.mp4", "H.265")] {
         let camera = Camera::start(name, &["--loop"]);
         for transport in ["--tcp", "--udp"] {
-            let (code, results) = rtsp(&["info", &camera.url, transport]);
+            let (code, results) = camkit(&["info", &camera.url, transport]);
             assert_eq!(code, 0);
             let video = &results[0]["video"];
             assert_eq!(video["codec"], codec);
@@ -163,7 +167,7 @@ fn info_measures() {
 
 #[test]
 fn recordings_equal_the_original() {
-    let folder = std::env::temp_dir().join(format!("rtsp-record-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("camkit-record-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     for name in ["h264.mp4", "h265.mp4"] {
         let path = folder.join(name);
@@ -171,21 +175,21 @@ fn recordings_equal_the_original() {
         let camera = Camera::start(name, &[]);
         for transport in ["--tcp", "--udp"] {
             let record = ["record", &camera.url, path, transport, "--force"];
-            let (code, results) = rtsp(&record);
+            let (code, results) = camkit(&record);
             assert_eq!(code, 0, "{}", results[0]);
             assert_eq!(results[0]["frames"], 50);
             assert_eq!(results[0]["seconds"], 2.0);
             assert_eq!(results[0]["ended_by"], "stream_ended");
         }
         // Not without being told to.
-        let (code, results) = rtsp(&["record", &camera.url, path]);
+        let (code, results) = camkit(&["record", &camera.url, path]);
         assert_eq!((code, &results[0]["error"]["code"]), (1, &"file_error".into()));
 
         // Served again, the recording gives the same video.
         let again = folder.join(format!("again-{name}"));
         let again = again.to_str().unwrap();
         let copy = Camera::start(path, &[]);
-        assert_eq!(rtsp(&["record", &copy.url, again]).0, 0);
+        assert_eq!(camkit(&["record", &copy.url, again]).0, 0);
         assert!(std::fs::read(path).unwrap() == std::fs::read(again).unwrap());
     }
     std::fs::remove_dir_all(&folder).unwrap();
@@ -193,9 +197,9 @@ fn recordings_equal_the_original() {
 
 #[test]
 fn record_stops_in_time() {
-    let path = std::env::temp_dir().join(format!("rtsp-time-{}.mp4", std::process::id()));
+    let path = std::env::temp_dir().join(format!("camkit-time-{}.mp4", std::process::id()));
     let camera = Camera::start("h264.mp4", &["--loop"]);
-    let (_, results) = rtsp(&["record", &camera.url, path.to_str().unwrap(), "--time", "3"]);
+    let (_, results) = camkit(&["record", &camera.url, path.to_str().unwrap(), "--time", "3"]);
     assert_eq!((&results[0]["ended_by"], &results[0]["ok"]), (&"time".into(), &true.into()));
     let seconds = results[0]["seconds"].as_f64().unwrap();
     assert!((2.9..3.1).contains(&seconds), "{seconds}");
@@ -205,7 +209,7 @@ fn record_stops_in_time() {
 #[test]
 fn watch_reports_a_broken_stream() {
     let camera = Camera::start("h264.mp4", &["--loop"]);
-    let (code, lines) = rtsp(&["watch", &camera.url, "--time", "2.5"]);
+    let (code, lines) = camkit(&["watch", &camera.url, "--time", "2.5"]);
     let summary = lines.last().unwrap();
     assert_eq!((code, &lines[0]["event"]), (0, &"connected".into()));
     assert_eq!((&summary["event"], &summary["stable"]), (&"summary".into(), &true.into()));
@@ -213,7 +217,7 @@ fn watch_reports_a_broken_stream() {
 
     // The server goes away for good.
     let camera = Camera::start("h264.mp4", &["--loop", "--time", "1.5"]);
-    let (code, lines) = rtsp(&["watch", &camera.url, "--time", "4"]);
+    let (code, lines) = camkit(&["watch", &camera.url, "--time", "4"]);
     let has = |event: &str| lines.iter().any(|line| line["event"] == event);
     assert_eq!(code, 0);
     assert!(has("disconnected") && has("cannot_connect"), "{lines:?}");
@@ -233,13 +237,13 @@ fn wrong_usage_has_its_own_exit_code() {
         &["record", "rtsp://h/x"],
         &["serve", "a.mp4", "b.mp4"],
     ] {
-        let (code, lines) = rtsp(arguments);
+        let (code, lines) = camkit(arguments);
         assert_eq!((code, &lines[0]["error"]["code"]), (2, &"usage".into()), "{arguments:?}");
     }
     for command in ["check", "info", "watch", "record", "serve"] {
-        let help = Command::new(RTSP).args([command, "--help"]).output().unwrap();
+        let help = Command::new(CAMKIT).args([command, "--help"]).output().unwrap();
         let text = String::from_utf8(help.stdout).unwrap();
-        assert!(help.status.success() && text.contains(&format!("Usage: rtsp {command}")));
+        assert!(help.status.success() && text.contains(&format!("Usage: camkit {command}")));
     }
 }
 
@@ -256,7 +260,7 @@ struct Onvif {
 
 impl Onvif {
     fn start(name: &str, options: &[&str]) -> Self {
-        let mut process = Command::new(RTSP)
+        let mut process = Command::new(CAMKIT)
             .args(["serve", &clip(name), "--port", "0", "--onvif", "--onvif-port", "0"])
             .args(["--host", "127.0.0.1", "--json"])
             .args(options)

@@ -97,7 +97,7 @@ fn system_date_and_time() -> String {
 fn device_information(device: &Device) -> String {
     format!(
         "<tds:GetDeviceInformationResponse>\
-         <tds:Manufacturer>rtsp-tools</tds:Manufacturer>\
+         <tds:Manufacturer>camkit</tds:Manufacturer>\
          <tds:Model>Fake Camera</tds:Model>\
          <tds:FirmwareVersion>{}</tds:FirmwareVersion>\
          <tds:SerialNumber>{}</tds:SerialNumber>\
@@ -319,7 +319,7 @@ fn network_interfaces(device: &Device, advertised: IpAddr) -> String {
 
 fn hostname() -> String {
     "<tds:GetHostnameResponse><tds:HostnameInformation>\
-     <tt:FromDHCP>false</tt:FromDHCP><tt:Name>rtsp-tools</tt:Name>\
+     <tt:FromDHCP>false</tt:FromDHCP><tt:Name>camkit</tt:Name>\
      </tds:HostnameInformation></tds:GetHostnameResponse>"
         .to_string()
 }
@@ -636,7 +636,7 @@ mod tests {
                 uuid: "11111111-2222-3333-4444-555555555555".into(),
                 serial: "ABC123".into(),
                 mac: "02:11:22:33:44:55".into(),
-                name: "rtsp-tools".into(),
+                name: "camkit".into(),
                 codec: "H264",
                 width: 1280,
                 height: 720,

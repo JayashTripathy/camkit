@@ -1,54 +1,54 @@
-# rtsp-tools
+# camkit
 
 One small command for working with RTSP cameras: check, inspect, watch and record them, or fake
 one from an MP4 file. A single program of about 1 MB, with no ffmpeg or GStreamer.
 
-![rtsp check finds a working login and video over TCP, but no video over UDP](docs/images/check.svg)
+![camkit check finds a working login and video over TCP, but no video over UDP](docs/images/check.svg)
 
 | Command | What it does |
 |---|---|
-| `rtsp discover` | Finds ONVIF cameras on the local network and shows their addresses |
-| `rtsp check <URL>` | Finds out step by step why a camera does or does not work |
-| `rtsp info <URL>` | Shows codec, size, frame rate, bitrate, keyframes and sound |
-| `rtsp watch <URL>` | Measures how stable a stream is, every second, reconnecting when it breaks |
-| `rtsp record <URL> <FILE>` | Saves a stream to an MP4 file, without encoding it again |
-| `rtsp serve <FILE>` | Is a camera: serves an MP4 file as an RTSP stream |
+| `camkit discover` | Finds ONVIF cameras on the local network and shows their addresses |
+| `camkit check <URL>` | Finds out step by step why a camera does or does not work |
+| `camkit info <URL>` | Shows codec, size, frame rate, bitrate, keyframes and sound |
+| `camkit watch <URL>` | Measures how stable a stream is, every second, reconnecting when it breaks |
+| `camkit record <URL> <FILE>` | Saves a stream to an MP4 file, without encoding it again |
+| `camkit serve <FILE>` | Is a camera: serves an MP4 file as an RTSP stream |
 
-`rtsp <COMMAND> --help` shows all options.
+`camkit <COMMAND> --help` shows all options.
 
 ## What people use it for
 
-- **Find the cameras on the network.** `rtsp discover` lists the ONVIF cameras that answer a scan,
+- **Find the cameras on the network.** `camkit discover` lists the ONVIF cameras that answer a scan,
   with each one's address, so you know what is there before you point `check` at it.
-- **Bring up a new camera.** It is plugged in but your recorder shows nothing. `rtsp check <URL>`
+- **Bring up a new camera.** It is plugged in but your recorder shows nothing. `camkit check <URL>`
   says where it stops: no connection, a login it will not take, or video that never arrives.
 - **Choose TCP or UDP.** A camera that works at your desk freezes on the network. `check` tries
   both and tells you which one delivers pictures, so you set the recorder the right way.
-- **Keep an eye on a flaky stream.** `rtsp watch <URL> --time 3600` reports every second and
+- **Keep an eye on a flaky stream.** `camkit watch <URL> --time 3600` reports every second and
   reconnects on its own, so you can leave it running and see when, and how often, the camera drops.
-- **Save what just happened.** `rtsp record <URL> clip.mp4` keeps the stream exactly as the camera
+- **Save what just happened.** `camkit record <URL> clip.mp4` keeps the stream exactly as the camera
   sent it, without encoding it again, so the picture is untouched and the file is small.
-- **Work without a camera on your desk.** `rtsp serve video.mp4 --loop` turns any MP4 into a
+- **Work without a camera on your desk.** `camkit serve video.mp4 --loop` turns any MP4 into a
   camera, so you can build and test a player, recorder or VMS against a real RTSP stream.
 - **Load-test with many cameras.** One lean process can fake a stream for any number of players,
   which lets you ask how many cameras a player or recorder survives without buying the hardware.
-- **Use it in automated tests.** `rtsp serve video.mp4 --port 0 --json` picks a free port and
+- **Use it in automated tests.** `camkit serve video.mp4 --port 0 --json` picks a free port and
   prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
 
 ## Is the stream stable?
 
-`rtsp watch` prints a line every second, then a verdict:
+`camkit watch` prints a line every second, then a verdict:
 
-![rtsp watch reports frame rate, bitrate, lost packets and gaps every second, then says the stream is stable](docs/images/watch.svg)
+![camkit watch reports frame rate, bitrate, lost packets and gaps every second, then says the stream is stable](docs/images/watch.svg)
 
 ## A fake camera
 
-![rtsp serve runs a fake camera from a built-in test pattern, and a player shows its picture](docs/images/serve.svg)
+![camkit serve runs a fake camera from a built-in test pattern, and a player shows its picture](docs/images/serve.svg)
 
 ```sh
-rtsp serve video.mp4 --loop                      # rtsp://127.0.0.1:8554/live
-rtsp serve video.mp4 --loop --login admin:secret # wants a login, like a real one
-rtsp serve video.mp4 --host 0.0.0.0              # for the whole network, not only this computer
+camkit serve video.mp4 --loop                      # rtsp://127.0.0.1:8554/live
+camkit serve video.mp4 --loop --login admin:secret # wants a login, like a real one
+camkit serve video.mp4 --host 0.0.0.0              # for the whole network, not only this computer
 ```
 
 It sends the video as it is stored, over TCP or UDP, to any number of players. MP4 and MOV files
@@ -58,7 +58,7 @@ the built-in test pattern shown above.
 Because it never encodes the video again, a stream costs very little. This is one 1280x720, 25 fps
 H.264 clip sent to one player:
 
-![CPU per stream: ffmpeg re-encoding 23%, ffmpeg and VLC stream copy 0.7%, rtsp serve 0.5%. Peak memory: 238, 51, 41 and 4 MB](docs/images/benchmark.svg)
+![CPU per stream: ffmpeg re-encoding 23%, ffmpeg and VLC stream copy 0.7%, camkit serve 0.5%. Peak memory: 238, 51, 41 and 4 MB](docs/images/benchmark.svg)
 
 ## ONVIF discovery
 
@@ -66,8 +66,8 @@ Many recorders and video systems add a camera by finding it on the network, not 
 URL. With `--onvif`, the fake camera answers ONVIF, so they discover and add it the same way:
 
 ```sh
-rtsp serve video.mp4 --loop --host 0.0.0.0 --onvif       # found by a scan, added on its own
-rtsp serve video.mp4 --loop --host 0.0.0.0 --onvif --login admin:secret
+camkit serve video.mp4 --loop --host 0.0.0.0 --onvif       # found by a scan, added on its own
+camkit serve video.mp4 --loop --host 0.0.0.0 --onvif --login admin:secret
 ```
 
 It answers the discovery that scanners send, and enough of the ONVIF device and media services for
@@ -93,7 +93,7 @@ tried only once per check, because more tries can lock a camera.
 Nothing ever asks for input, and every command takes `--json`:
 
 ```console
-$ rtsp check rtsp://192.168.1.10/stream1 --json
+$ camkit check rtsp://192.168.1.10/stream1 --json
 {"ok":false,...,"error":{"code":"login_needed","message":"the camera wants a login","advice":"Put the login in the URL, ..."}}
 ```
 

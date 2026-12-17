@@ -1,5 +1,5 @@
 [package]
-name = "rtsp-tools"
+name = "camkit"
 version = "0.0.1"
 edition = "2021"
 rust-version = "1.88"
@@ -8,10 +8,10 @@ readme = "README.md"
 keywords = ["rtsp", "camera", "onvif", "h264", "cli"]
 categories = ["command-line-utilities", "multimedia::video"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/JayashTripathy/rtsp-serve"
+repository = "https://github.com/JayashTripathy/camkit"
 
 [[bin]]
-name = "rtsp"
+name = "camkit"
 path = "src/main.rs"
 
 [dependencies]

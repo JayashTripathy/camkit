@@ -39,7 +39,7 @@ use tokio::time::Instant;
 const HELP: &str = "\
 Work with RTSP cameras: check, inspect, watch and record them, or fake one.
 
-Usage: rtsp <COMMAND> [OPTIONS]
+Usage: camkit <COMMAND> [OPTIONS]
 
 Commands:
   discover             Find ONVIF cameras on the local network and show their addresses
@@ -49,7 +49,7 @@ Commands:
   record <URL> <FILE>  Save a stream to an MP4 file, without encoding it again
   serve  <FILE>        Be a camera: serve an MP4 file as an RTSP stream
 
-`rtsp <COMMAND> --help` shows the options of a command.
+`camkit <COMMAND> --help` shows the options of a command.
 
 For scripts and AI agents:
   --json       Every command has it. Results go to stdout, as one JSON object, or one per line
@@ -59,12 +59,12 @@ For scripts and AI agents:
   Exit codes   0 worked, 1 did not work, 2 wrong usage. Nothing ever asks for input
 
 Examples:
-  rtsp discover
-  rtsp check 'rtsp://admin:secret@192.168.1.10/stream1'
-  rtsp info rtsp://192.168.1.10/stream1 --login admin:secret --json
-  rtsp watch rtsp://192.168.1.10/stream1 --time 60 --json
-  rtsp record rtsp://192.168.1.10/stream1 clip.mp4 --time 30
-  rtsp serve video.mp4 --loop
+  camkit discover
+  camkit check 'rtsp://admin:secret@192.168.1.10/stream1'
+  camkit info rtsp://192.168.1.10/stream1 --login admin:secret --json
+  camkit watch rtsp://192.168.1.10/stream1 --time 60 --json
+  camkit record rtsp://192.168.1.10/stream1 clip.mp4 --time 30
+  camkit serve video.mp4 --loop
 ";
 
 const CLIENT_HELP: &str = "  \
@@ -77,7 +77,7 @@ const CLIENT_HELP: &str = "  \
 const CHECK_HELP: &str = "\
 Find out step by step why a camera does or does not work.
 
-Usage: rtsp check [OPTIONS] <URL>
+Usage: camkit check [OPTIONS] <URL>
 
 Tries the address, RTSP, login and path, then waits for a picture over TCP and over UDP. One of
 them is enough for exit code 0. A wrong password is tried only once, as more can lock a camera.
@@ -88,11 +88,11 @@ Options:
 const DISCOVER_HELP: &str = "\
 Find ONVIF cameras on the local network and show each one's address and device service.
 
-Usage: rtsp discover [OPTIONS]
+Usage: camkit discover [OPTIONS]
 
 Sends a WS-Discovery probe to the ONVIF multicast group and lists every camera that answers.
 Cameras on another subnet, or behind a firewall that blocks multicast, do not appear even when
-`rtsp check` can still reach them by their address.
+`camkit check` can still reach them by their address.
 
 With --json, prints one object with a `count` and a `cameras` array.
 
@@ -104,7 +104,7 @@ Options:
 const INFO_HELP: &str = "\
 Show codec, size, frame rate, bitrate, keyframes and sound. Takes 3 to 12 seconds to measure.
 
-Usage: rtsp info [OPTIONS] <URL>
+Usage: camkit info [OPTIONS] <URL>
 
 Options:
 ";
@@ -112,7 +112,7 @@ Options:
 const WATCH_HELP: &str = "\
 Measure how stable a stream is, reconnecting when it breaks, and sum up at the end.
 
-Usage: rtsp watch [OPTIONS] <URL>
+Usage: camkit watch [OPTIONS] <URL>
 
 With --json, prints one object per line, with `event` one of: connected, sample, disconnected,
 cannot_connect, summary. The summary has `stable`: true if nothing was lost, stalled or broke.
@@ -125,7 +125,7 @@ Options:
 const RECORD_HELP: &str = "\
 Save a stream to an MP4 file, without encoding it again. Video only, no sound.
 
-Usage: rtsp record [OPTIONS] <URL> <FILE>
+Usage: camkit record [OPTIONS] <URL> <FILE>
 
 The file can be played even if recording is cut off. It starts at the first keyframe.
 
@@ -137,8 +137,8 @@ Options:
 const SERVE_HELP: &str = "\
 Be a camera: serve an MP4 or MOV file with H.264 or H.265 video as an RTSP stream.
 
-Usage: rtsp serve [OPTIONS] <FILE>
-       rtsp serve --testsrc[=WIDTHxHEIGHT@FPS] [OPTIONS]
+Usage: camkit serve [OPTIONS] <FILE>
+       camkit serve --testsrc[=WIDTHxHEIGHT@FPS] [OPTIONS]
 
 With --streams N, one process serves N cameras over one port, at paths /live1 … /liveN (from
 --path), sharing the file (or a per-stream labelled test pattern). With --onvif each is its own
@@ -342,7 +342,7 @@ async fn run(is_json: &mut bool) -> Result<Outcome, Failure> {
             (SERVE_HELP, false, more, 1)
         }
         "" if wants_version => {
-            say!("rtsp-tools {}", env!("CARGO_PKG_VERSION"));
+            say!("camkit {}", env!("CARGO_PKG_VERSION"));
             return Ok(Outcome::Worked);
         }
         "help" => {
@@ -353,10 +353,10 @@ async fn run(is_json: &mut bool) -> Result<Outcome, Failure> {
             print!("{HELP}");
             return Ok(Outcome::Worked);
         }
-        "" => return Err(Failure::Usage("give a command; see rtsp --help".into())),
+        "" => return Err(Failure::Usage("give a command; see camkit --help".into())),
         other => {
             return Err(Failure::Usage(format!(
-                "there is no command \"{other}\"; see rtsp --help"
+                "there is no command \"{other}\"; see camkit --help"
             )));
         }
     };

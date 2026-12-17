@@ -25,7 +25,7 @@ pub use soap::{parse_matches, probe};
 pub const DISCOVERY_PORT: u16 = 3702;
 pub const MULTICAST: Ipv4Addr = Ipv4Addr::new(239, 255, 255, 250);
 
-/// What a camera told us about itself in a WS-Discovery ProbeMatch, read by `rtsp discover`.
+/// What a camera told us about itself in a WS-Discovery ProbeMatch, read by `camkit discover`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Found {
     /// The device's stable id, usually `urn:uuid:…`.

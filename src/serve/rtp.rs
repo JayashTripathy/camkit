@@ -82,7 +82,7 @@ impl Packetizer {
         let fraction = ((u64::from(now.subsec_nanos()) << 32) / 1_000_000_000) as u32;
         let report = [seconds, fraction, timestamp, self.packets, self.bytes];
         // Every report must also carry a name for the sender.
-        let name = b"\x01\x0artsp-tools\0\0\0\0";
+        let name = b"\x01\x06camkit\0\0\0\0";
         out.extend([b'$', self.channels.1]);
         out.extend((28 + 8 + name.len() as u16).to_be_bytes());
         out.extend([0x80, 200, 0, 6]);
@@ -160,7 +160,7 @@ pub fn sdp(video: &Video, end: Option<f64>) -> String {
     let mut lines = vec![
         "v=0".to_string(),
         "o=- 0 0 IN IP4 0.0.0.0".into(),
-        "s=rtsp-tools".into(),
+        "s=camkit".into(),
         "c=IN IP4 0.0.0.0".into(),
         "t=0 0".into(),
         "a=control:*".into(),

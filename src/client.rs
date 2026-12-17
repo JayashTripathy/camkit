@@ -157,7 +157,7 @@ impl Client {
     async fn send(&mut self, method: &str, url: &str, extra: &str) -> Result<(), Problem> {
         self.sequence += 1;
         let mut request = format!(
-            "{method} {url} RTSP/1.0\r\nCSeq: {}\r\nUser-Agent: rtsp-tools/{}\r\n{extra}",
+            "{method} {url} RTSP/1.0\r\nCSeq: {}\r\nUser-Agent: camkit/{}\r\n{extra}",
             self.sequence,
             env!("CARGO_PKG_VERSION"),
         );
@@ -391,9 +391,9 @@ impl Client {
                 // An empty report (RTCP) with our name: we are still here.
                 let mut report = vec![0x80, 201, 0, 1];
                 report.extend(udp.ssrc.to_be_bytes());
-                report.extend([0x81, 202, 0, 5]);
+                report.extend([0x81, 202, 0, 4]);
                 report.extend(udp.ssrc.to_be_bytes());
-                report.extend(b"\x01\x0artsp-tools\0\0\0\0");
+                report.extend(b"\x01\x06camkit\0\0\0\0");
                 let _ = udp.reports.send_to(&report, udp.server_reports).await;
             }
             let next_report = self.udp.as_ref().map(|udp| udp.next_report);

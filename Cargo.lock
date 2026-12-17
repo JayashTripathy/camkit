@@ -42,6 +42,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
+name = "camkit"
+version = "0.0.1"
+dependencies = [
+ "futures",
+ "lexopt",
+ "md5",
+ "retina",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -696,18 +708,6 @@ checksum = "b15c8fb4f251c208093b36c763c5b455303c9297033b1c3e4d7e92c6aba3c579"
 dependencies = [
  "mp4ra-rust",
  "mpeg4-audio-const",
-]
-
-[[package]]
-name = "rtsp-tools"
-version = "0.0.1"
-dependencies = [
- "futures",
- "lexopt",
- "md5",
- "retina",
- "serde_json",
- "tokio",
 ]
 
 [[package]]

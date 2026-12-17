@@ -1,4 +1,4 @@
-//! `rtsp discover`: find ONVIF cameras on the local network, the same scan a VMS does. Sends a
+//! `camkit discover`: find ONVIF cameras on the local network, the same scan a VMS does. Sends a
 //! WS-Discovery probe to the ONVIF multicast group and lists every camera that answers, with the
 //! address of its device service.
 
@@ -107,7 +107,7 @@ fn report(cameras: &[Camera], is_json: bool) {
                 "{}",
                 color::dim(
                     "They may be on another subnet, or multicast may be blocked. A camera you can \
-                     reach by address still works with `rtsp check rtsp://…`."
+                     reach by address still works with `camkit check rtsp://…`."
                 )
             );
         }

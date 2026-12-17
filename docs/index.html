@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>rtsp-tools — one small command for RTSP cameras</title>
+  <title>camkit — one small command for RTSP cameras</title>
   <meta name="description" content="Check, inspect, watch, record and fake RTSP cameras from a single ~1 MB binary. No ffmpeg, no GStreamer.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,12 +13,12 @@
 <body>
   <nav>
     <div class="nav-inner">
-      <a class="logo" href="index.html">rtsp-tools</a>
+      <a class="logo" href="index.html">camkit</a>
       <div class="links">
         <a href="index.html" class="active">Features</a>
         <a href="benchmarks.html">Benchmarks</a>
         <a href="developers.html">For Developers</a>
-        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+        <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
     </div>
   </nav>
@@ -34,7 +34,7 @@
       </p>
       <div class="install-box" onclick="copyCmd(this)">
         <span class="copied">copied to clipboard</span>
-        <span class="prompt">$</span> cargo install --git https://github.com/JayashTripathy/rtsp-serve
+        <span class="prompt">$</span> cargo install --git https://github.com/JayashTripathy/camkit
         <span class="copy-ic">⧉ copy</span>
       </div>
     </div>
@@ -46,7 +46,7 @@
         <div class="terminal-dot"></div>
         <div class="terminal-dot"></div>
         <div class="terminal-dot"></div>
-        <div class="terminal-title">rtsp serve</div>
+        <div class="terminal-title">camkit serve</div>
       </div>
       <div class="terminal-body">
 <pre id="hero-terminal"></pre>
@@ -81,12 +81,12 @@
         </div>
 
         <div>
-          <div class="side-label lean-label">rtsp serve</div>
+          <div class="side-label lean-label">camkit serve</div>
           <div class="terminal">
             <div class="terminal-bar"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
             <div class="terminal-body" style="min-height: 232px;">
 <pre><span class="d"># copy the stored packets</span>
-<span class="d">$ </span><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
+<span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
 
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 
@@ -116,14 +116,14 @@
 
       <div class="cmd-grid">
         <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">discover</span></div>
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">discover</span></div>
           <div class="cmd-desc">What's out there? Scans the network with ONVIF WS-Discovery and lists every camera that answers, with its address.</div>
           <pre class="cmd-example"><span class="w">192.168.1.64</span>  Front Door
 <span class="d">    http://192.168.1.64:8000/onvif/device_service</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">check</span></div>
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">check</span></div>
           <div class="cmd-desc">Why doesn't it work? Step by step: connection, RTSP, login, path, then a picture over TCP and over UDP.</div>
           <pre class="cmd-example"><span class="g">✓</span> login    accepted (Digest)
 <span class="g">✓</span> tcp      first picture after 0.8 s
@@ -131,30 +131,30 @@
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">info</span></div>
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">info</span></div>
           <div class="cmd-desc">What is it? Codec, size, frame rate, bitrate, keyframe spacing and sound — measured off the live stream.</div>
           <pre class="cmd-example"><span class="w">H.264 High</span> 1920x1080 <span class="d">@</span> 25 fps
 <span class="d">keyframe every</span> 2.0 s <span class="d">· 4.1 Mbps</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">watch</span></div>
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">watch</span></div>
           <div class="cmd-desc">How stable is it? One line a second — loss, jitter, stalls — reconnecting on its own when it breaks.</div>
           <pre class="cmd-example"><span class="d">00:14</span>  25.0 fps  <span class="g">0 lost</span>  <span class="d">12ms jitter</span>
 <span class="d">00:15</span>  24.8 fps  <span class="y">2 lost</span>  <span class="d">18ms jitter</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">record</span></div>
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">record</span></div>
           <div class="cmd-desc">Save it. Writes an MP4 without re-encoding, so the picture is untouched and the file is small.</div>
           <pre class="cmd-example"><span class="g">✓</span> saved clip.mp4 <span class="d">·</span> 30.0 s
 <span class="d">H.264, no re-encode, starts at a keyframe</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span></div>
+          <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span></div>
           <div class="cmd-desc">Be a camera. Serves an MP4 as an RTSP stream over TCP or UDP, to any number of players, with an optional login.</div>
-          <pre class="cmd-example"><span class="d">$ </span><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
+          <pre class="cmd-example"><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span></pre>
         </div>
       </div>
@@ -203,8 +203,8 @@
         <div class="terminal" style="max-width: 580px; margin: 0 auto; text-align: left;">
           <div class="terminal-bar"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
           <div class="terminal-body" style="min-height: auto; font-size: 13px; line-height: 1.95;">
-<pre><span class="d">$</span> <span class="cmd">cargo install --git https://github.com/JayashTripathy/rtsp-serve</span>
-<span class="d">$</span> <span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>
+<pre><span class="d">$</span> <span class="cmd">cargo install --git https://github.com/JayashTripathy/camkit</span>
+<span class="d">$</span> <span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 <span class="g">ONVIF: discoverable on your network</span></pre>
           </div>
@@ -219,7 +219,7 @@
       <div class="foot-links">
         <a href="benchmarks.html">Benchmarks</a>
         <a href="developers.html">For Developers</a>
-        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+        <a href="https://github.com/JayashTripathy/camkit">GitHub</a>
       </div>
       <p>A small, dependency-free RTSP toolkit.</p>
     </footer>
@@ -227,12 +227,12 @@
 
   <script>
     function copyCmd(el) {
-      navigator.clipboard.writeText('cargo install --git https://github.com/JayashTripathy/rtsp-serve');
+      navigator.clipboard.writeText('cargo install --git https://github.com/JayashTripathy/camkit');
       let copied = el.querySelector('.copied');
       if (copied) { copied.classList.add('show'); setTimeout(() => copied.classList.remove('show'), 1500); }
     }
 
-    // Hero terminal: rtsp serve, then an ASCII colour-bar "frame" of the stream.
+    // Hero terminal: camkit serve, then an ASCII colour-bar "frame" of the stream.
     (function() {
       const el = document.getElementById('hero-terminal');
       if (!el) return;
@@ -244,8 +244,8 @@
       ];
 
       const lines = [
-        { text: '$ rtsp serve --testsrc --loop', cls: 'cmd', pause: 500, typing: true,
-          html: '<span class="d">$ </span><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-flag">--testsrc</span> <span class="sh-flag">--loop</span>' },
+        { text: '$ camkit serve --testsrc --loop', cls: 'cmd', pause: 500, typing: true,
+          html: '<span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-flag">--testsrc</span> <span class="sh-flag">--loop</span>' },
         { text: '', pause: 220 },
         { parts: [ { text: 'testsrc: ', cls: 'd' }, { text: 'H.264', cls: 'w' }, { text: ', 640x480, 25.00 fps', cls: 'd' } ], pause: 110 },
         { text: 'rtsp://127.0.0.1:8554/live', cls: 'c', pause: 320 },

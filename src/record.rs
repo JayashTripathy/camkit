@@ -1,4 +1,4 @@
-//! `rtsp record`: saves a stream to an MP4 file, as the camera sent it.
+//! `camkit record`: saves a stream to an MP4 file, as the camera sent it.
 
 use crate::color;
 use crate::json::object;
