@@ -9,8 +9,6 @@ keywords = ["rtsp", "camera", "onvif", "h264", "cli"]
 categories = ["command-line-utilities", "multimedia::video"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/JayashTripathy/rtsp-serve"
-# Built and installed locally (cargo install --path . --force); not published to crates.io.
-publish = false
 
 [[bin]]
 name = "rtsp"
