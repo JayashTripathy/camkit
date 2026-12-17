@@ -7,188 +7,17 @@
   <meta name="description" content="Check, inspect, watch, record and fake RTSP cameras from a single ~1 MB binary. No ffmpeg, no GStreamer.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-
-    :root {
-      /* slate surfaces */
-      --bg: #0b0e14;
-      --surface: #11151f;
-      --surface2: #161b26;
-      --border: #1e2633;
-      --border-strong: #2c3647;
-
-      /* type */
-      --fg: #d7dde8;
-      --heading: #f3f6fb;
-      --dim: #8b95a7;
-      --dim2: #5c6678;
-
-      /* one signature accent */
-      --accent: #2dd4bf;
-      --accent-2: #5eead4;
-      --accent-dim: rgba(45, 212, 191, 0.14);
-      --accent-line: rgba(45, 212, 191, 0.4);
-
-      /* semantic — used ONLY inside terminal output */
-      --t-green: #4ec98f;
-      --t-yellow: #e0b35a;
-      --t-red: #e0696f;
-      --t-blue: #5fa8ef;
-      --t-cyan: #43c0cf;
-      --t-dim: #5c6678;
-
-      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      --mono: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', ui-monospace, monospace;
-    }
-
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: var(--sans); background: var(--bg); color: var(--fg);
-      line-height: 1.65; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-    }
-    a { color: var(--accent); text-decoration: none; transition: color 0.15s; }
-    a:hover { color: var(--accent-2); }
-    code { font-family: var(--mono); }
-    .container { max-width: 880px; margin: 0 auto; padding: 0 24px; }
-
-    /* ---- nav ---- */
-    nav {
-      position: sticky; top: 0; z-index: 50;
-      background: rgba(11, 14, 20, 0.8); backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-    nav .nav-inner { max-width: 880px; margin: 0 auto; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
-    nav .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -0.3px; color: var(--heading); }
-    nav .logo .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent-line); }
-    nav .links { display: flex; gap: 22px; font-size: 14px; }
-    nav .links a { color: var(--dim); font-weight: 500; }
-    nav .links a:hover { color: var(--heading); }
-
-    /* ---- hero ---- */
-    .hero { position: relative; padding: 88px 0 48px; text-align: center; overflow: hidden; }
-    .hero::before {
-      content: ''; position: absolute; top: -120px; left: 50%; transform: translateX(-50%);
-      width: 640px; height: 420px; pointer-events: none;
-      background: radial-gradient(ellipse at center, var(--accent-dim), transparent 70%);
-      filter: blur(20px);
-    }
-    .hero > * { position: relative; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 8px; margin-bottom: 26px;
-      padding: 6px 14px; font-size: 12.5px; font-weight: 500; color: var(--accent-2);
-      background: var(--accent-dim); border: 1px solid var(--accent-line); border-radius: 100px;
-    }
-    .badge .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-    h1 { font-size: 52px; font-weight: 800; color: var(--heading); letter-spacing: -2px; line-height: 1.05; margin-bottom: 20px; }
-    .hero p.lede { font-size: 17px; color: var(--dim); max-width: 540px; margin: 0 auto 36px; line-height: 1.7; }
-
-    .install-box {
-      display: inline-flex; align-items: center; gap: 12px; position: relative;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-      padding: 13px 18px; font-family: var(--mono); font-size: 13.5px; color: var(--fg);
-      cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s;
-    }
-    .install-box:hover { border-color: var(--accent-line); box-shadow: 0 0 0 4px var(--accent-dim); }
-    .install-box .prompt { color: var(--accent); }
-    .install-box .copy-ic { margin-left: 4px; color: var(--dim2); font-family: var(--sans); font-size: 12px; }
-    .install-box .copied { position: absolute; top: -32px; left: 50%; transform: translateX(-50%); font-size: 12px; font-family: var(--sans); color: var(--accent); opacity: 0; transition: opacity 0.2s; }
-    .install-box .copied.show { opacity: 1; }
-
-    /* ---- terminal ---- */
-    .terminal { background: #0c1017; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px -20px rgba(0,0,0,0.6); }
-    .terminal-bar { background: var(--surface2); padding: 11px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
-    .terminal-dot { width: 11px; height: 11px; border-radius: 50%; background: #2a3342; }
-    .terminal-title { font-family: var(--mono); font-size: 12px; color: var(--dim2); margin-left: 10px; }
-    .terminal-body { padding: 22px 24px; font-family: var(--mono); font-size: 13px; line-height: 1.75; overflow-x: auto; min-height: 340px; }
-    .terminal-body pre { font-family: var(--mono); }
-    .terminal-body .cmd { color: var(--accent-2); }
-    .terminal-body .g { color: var(--t-green); }
-    .terminal-body .y { color: var(--t-yellow); }
-    .terminal-body .r { color: var(--t-red); }
-    .terminal-body .d { color: var(--t-dim); }
-    .terminal-body .b { color: var(--t-blue); }
-    .terminal-body .c { color: var(--t-cyan); }
-    .terminal-body .w { color: var(--heading); font-weight: 600; }
-
-    /* ---- sections ---- */
-    section { padding: 84px 0; }
-    section.ruled { border-top: 1px solid var(--border); }
-    .eyebrow { font-size: 12.5px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
-    section h2 { font-size: 32px; font-weight: 700; color: var(--heading); margin-bottom: 14px; letter-spacing: -1px; line-height: 1.15; }
-    section .section-desc { font-size: 15.5px; color: var(--dim); margin-bottom: 40px; line-height: 1.7; max-width: 640px; }
-    section .section-desc code, p code { font-family: var(--mono); font-size: 0.88em; color: var(--accent-2); background: var(--accent-dim); padding: 1px 6px; border-radius: 5px; }
-
-    /* ---- compare ---- */
-    .side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .side-label { font-size: 12.5px; font-weight: 600; margin-bottom: 10px; letter-spacing: 0.4px; text-transform: uppercase; display: flex; align-items: center; gap: 7px; }
-    .side-label::before { content: ''; width: 8px; height: 8px; border-radius: 50%; }
-    .side-label.heavy-label { color: var(--dim); }
-    .side-label.heavy-label::before { background: var(--t-red); }
-    .side-label.lean-label { color: var(--accent); }
-    .side-label.lean-label::before { background: var(--accent); box-shadow: 0 0 8px var(--accent-line); }
-
-    /* ---- command grid ---- */
-    .cmd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .cmd-card { position: relative; padding: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; transition: border-color 0.2s, transform 0.2s; overflow: hidden; }
-    .cmd-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); opacity: 0; transition: opacity 0.2s; }
-    .cmd-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-    .cmd-card:hover::before { opacity: 1; }
-    .cmd-card .cmd-name { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--accent-2); margin-bottom: 8px; }
-    .cmd-card .cmd-desc { font-size: 13.5px; color: var(--dim); line-height: 1.6; }
-    .cmd-card .cmd-example { margin-top: 14px; font-family: var(--mono); font-size: 11.5px; color: var(--dim2); background: #0c1017; border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; overflow-x: auto; line-height: 1.7; }
-    .cmd-card .cmd-example .g { color: var(--t-green); }
-    .cmd-card .cmd-example .y { color: var(--t-yellow); }
-    .cmd-card .cmd-example .r { color: var(--t-red); }
-    .cmd-card .cmd-example .w { color: var(--heading); font-weight: 600; }
-    .cmd-card .cmd-example .d { color: var(--t-dim); }
-    .cmd-card .cmd-example .c { color: var(--t-cyan); }
-    .cmd-card .cmd-example .cmd { color: var(--accent-2); }
-
-    /* ---- chips ---- */
-    .lang-grid { display: flex; flex-wrap: wrap; gap: 10px; }
-    .lang-chip { padding: 8px 15px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; color: var(--dim); transition: all 0.2s; cursor: default; }
-    .lang-chip:hover { color: var(--heading); border-color: var(--accent-line); }
-    .lang-chip.data { border-style: dashed; color: var(--accent); font-family: var(--mono); }
-
-    /* ---- stat pills ---- */
-    .speed-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 48px; }
-    .speed-pill { padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-    .speed-pill .number { display: block; font-size: 26px; font-weight: 700; color: var(--heading); letter-spacing: -1px; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
-    .speed-pill .number .u { color: var(--accent); }
-    .speed-pill .label { font-size: 12.5px; color: var(--dim); }
-
-    .fade-in { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
-    .fade-in.visible { opacity: 1; transform: translateY(0); }
-
-    footer { padding: 48px 0; border-top: 1px solid var(--border); text-align: center; font-size: 13px; color: var(--dim); }
-    footer .foot-links { margin-bottom: 10px; display: flex; gap: 18px; justify-content: center; }
-    footer .foot-links a { color: var(--dim); }
-    footer .foot-links a:hover { color: var(--accent); }
-
-    @keyframes blink { 50% { opacity: 0; } }
-
-    @media (max-width: 720px) {
-      .side-by-side, .cmd-grid { grid-template-columns: 1fr; }
-      .speed-row { grid-template-columns: 1fr 1fr; }
-      nav .links { gap: 14px; font-size: 13px; }
-      h1 { font-size: 36px; letter-spacing: -1.5px; }
-      section { padding: 60px 0; }
-      section h2 { font-size: 25px; }
-      .terminal-body { min-height: 300px; font-size: 11.5px; }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="index.css">
 </head>
 <body>
   <nav>
     <div class="nav-inner">
-      <a class="logo" href="index.html"><span class="dot"></span>rtsp-tools</a>
+      <a class="logo" href="index.html">rtsp-tools</a>
       <div class="links">
-        <a href="index.html">Overview</a>
-        <a href="architecture.html">Architecture</a>
+        <a href="index.html" class="active">Features</a>
         <a href="benchmarks.html">Benchmarks</a>
-        <a href="onvif.html">ONVIF</a>
+        <a href="developers.html">For Developers</a>
         <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
       </div>
     </div>
@@ -197,7 +26,7 @@
   <!-- Hero -->
   <div class="hero">
     <div class="container">
-      <div class="badge"><span class="pulse"></span>One binary · no ffmpeg · no GStreamer</div>
+      <div class="badge">one binary · no ffmpeg · no gstreamer</div>
       <h1>One command for<br>RTSP cameras.</h1>
       <p class="lede">
         Check, inspect, watch and record real cameras — or stand up a fake one from an MP4.
@@ -217,7 +46,7 @@
         <div class="terminal-dot"></div>
         <div class="terminal-dot"></div>
         <div class="terminal-dot"></div>
-        <div class="terminal-title">~/project — rtsp</div>
+        <div class="terminal-title">rtsp serve</div>
       </div>
       <div class="terminal-body">
 <pre id="hero-terminal"></pre>
@@ -257,12 +86,12 @@
             <div class="terminal-bar"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
             <div class="terminal-body" style="min-height: 232px;">
 <pre><span class="d"># copy the stored packets</span>
-<span class="cmd">$ rtsp serve demo.mp4 --loop</span>
+<span class="d">$ </span><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
 
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 
 <span class="g">0.5%</span> of a core <span class="d">·</span> <span class="g">4 MB</span> RSS
-<span class="d">one 1.1 MB binary,</span>
+<span class="d">one ~1 MB binary,</span>
 <span class="d">nothing else resident</span></pre>
             </div>
           </div>
@@ -287,14 +116,14 @@
 
       <div class="cmd-grid">
         <div class="cmd-card">
-          <div class="cmd-name">rtsp discover</div>
+          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">discover</span></div>
           <div class="cmd-desc">What's out there? Scans the network with ONVIF WS-Discovery and lists every camera that answers, with its address.</div>
           <pre class="cmd-example"><span class="w">192.168.1.64</span>  Front Door
 <span class="d">    http://192.168.1.64:8000/onvif/device_service</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name">rtsp check</div>
+          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">check</span></div>
           <div class="cmd-desc">Why doesn't it work? Step by step: connection, RTSP, login, path, then a picture over TCP and over UDP.</div>
           <pre class="cmd-example"><span class="g">✓</span> login    accepted (Digest)
 <span class="g">✓</span> tcp      first picture after 0.8 s
@@ -302,44 +131,37 @@
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name">rtsp info</div>
+          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">info</span></div>
           <div class="cmd-desc">What is it? Codec, size, frame rate, bitrate, keyframe spacing and sound — measured off the live stream.</div>
           <pre class="cmd-example"><span class="w">H.264 High</span> 1920x1080 <span class="d">@</span> 25 fps
 <span class="d">keyframe every</span> 2.0 s <span class="d">· 4.1 Mbps</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name">rtsp watch</div>
+          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">watch</span></div>
           <div class="cmd-desc">How stable is it? One line a second — loss, jitter, stalls — reconnecting on its own when it breaks.</div>
           <pre class="cmd-example"><span class="d">00:14</span>  25.0 fps  <span class="g">0 lost</span>  <span class="d">12ms jitter</span>
 <span class="d">00:15</span>  24.8 fps  <span class="y">2 lost</span>  <span class="d">18ms jitter</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name">rtsp record</div>
+          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">record</span></div>
           <div class="cmd-desc">Save it. Writes an MP4 without re-encoding, so the picture is untouched and the file is small.</div>
           <pre class="cmd-example"><span class="g">✓</span> saved clip.mp4 <span class="d">·</span> 30.0 s
 <span class="d">H.264, no re-encode, starts at a keyframe</span></pre>
         </div>
 
         <div class="cmd-card">
-          <div class="cmd-name">rtsp serve</div>
+          <div class="cmd-name"><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span></div>
           <div class="cmd-desc">Be a camera. Serves an MP4 as an RTSP stream over TCP or UDP, to any number of players, with an optional login.</div>
-          <pre class="cmd-example"><span class="cmd">$ rtsp serve demo.mp4 --loop</span>
+          <pre class="cmd-example"><span class="d">$ </span><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span></pre>
-        </div>
-
-        <div class="cmd-card">
-          <div class="cmd-name">rtsp serve --onvif</div>
-          <div class="cmd-desc">Be discoverable. Answers ONVIF so a VMS finds and adds the camera on its own, by scan — with a login or without.</div>
-          <pre class="cmd-example"><span class="d">onvif 192.168.1.50:</span> GetProfiles <span class="g">-&gt; 200</span>
-<span class="d">onvif 192.168.1.50:</span> GetStreamUri <span class="g">-&gt; 200</span></pre>
         </div>
       </div>
 
       <p style="text-align: center; margin-top: 28px; font-size: 14px; color: var(--dim);">
-        Exit codes, one JSON object per result, and <code>--port 0</code> to pick a free port.
-        <a href="onvif.html">ONVIF details →</a>
+        <code>serve --onvif</code> answers ONVIF so a VMS finds and adds the camera on its own.
+        <a href="developers.html">For developers →</a>
       </p>
     </section>
 
@@ -366,7 +188,7 @@
       </div>
 
       <div class="speed-row">
-        <div class="speed-pill"><span class="number">1.1<span class="u"> MB</span></span><span class="label">static binary</span></div>
+        <div class="speed-pill"><span class="number">~1<span class="u"> MB</span></span><span class="label">static binary</span></div>
         <div class="speed-pill"><span class="number">0</span><span class="label">external tools</span></div>
         <div class="speed-pill"><span class="number">0.5<span class="u">%</span></span><span class="label">of a core / stream</span></div>
         <div class="speed-pill"><span class="number">3000<span class="u">+</span></span><span class="label">streams on one host</span></div>
@@ -382,7 +204,7 @@
           <div class="terminal-bar"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
           <div class="terminal-body" style="min-height: auto; font-size: 13px; line-height: 1.95;">
 <pre><span class="d">$</span> <span class="cmd">cargo install --git https://github.com/JayashTripathy/rtsp-serve</span>
-<span class="d">$</span> <span class="cmd">rtsp serve demo.mp4 --loop --host 0.0.0.0 --onvif</span>
+<span class="d">$</span> <span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 <span class="g">ONVIF: discoverable on your network</span></pre>
           </div>
@@ -395,9 +217,8 @@
 
     <footer>
       <div class="foot-links">
-        <a href="architecture.html">Architecture</a>
         <a href="benchmarks.html">Benchmarks</a>
-        <a href="onvif.html">ONVIF</a>
+        <a href="developers.html">For Developers</a>
         <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
       </div>
       <p>A small, dependency-free RTSP toolkit.</p>
@@ -411,30 +232,32 @@
       if (copied) { copied.classList.add('show'); setTimeout(() => copied.classList.remove('show'), 1500); }
     }
 
-    // Hero terminal typing animation
+    // Hero terminal: rtsp serve, then an ASCII colour-bar "frame" of the stream.
     (function() {
       const el = document.getElementById('hero-terminal');
       if (!el) return;
 
+      const B = '██████';
+      const bar = [
+        { text: B, cls: 'w' }, { text: B, cls: 'y' }, { text: B, cls: 'c' },
+        { text: B, cls: 'g' }, { text: B, cls: 'b' }, { text: B, cls: 'r' }, { text: B, cls: 'd' },
+      ];
+
       const lines = [
-        // --- rtsp check ---
-        { text: '$ rtsp check rtsp://192.168.1.10/stream1', cls: 'cmd', pause: 500, typing: true },
-        { text: '', pause: 250 },
-        { parts: [ { text: '✓', cls: 'g' }, { text: ' connect  ', cls: 'd' }, { text: '192.168.1.10 port 554 answers after 3 ms', cls: '' } ], pause: 70 },
-        { parts: [ { text: '✓', cls: 'g' }, { text: ' rtsp     ', cls: 'd' }, { text: 'speaks RTSP', cls: '' } ], pause: 70 },
-        { parts: [ { text: '✓', cls: 'g' }, { text: ' login    ', cls: 'd' }, { text: 'accepted (Digest)', cls: '' } ], pause: 70 },
-        { parts: [ { text: '✓', cls: 'g' }, { text: ' stream   ', cls: 'd' }, { text: 'H.264 video, AAC audio', cls: '' } ], pause: 70 },
-        { parts: [ { text: '✓', cls: 'g' }, { text: ' tcp      ', cls: 'd' }, { text: 'first picture after 0.8 s', cls: '' } ], pause: 70 },
-        { parts: [ { text: '!', cls: 'y' }, { text: ' udp      ', cls: 'd' }, { text: 'no video arrives over UDP', cls: '' } ], pause: 120 },
-        { text: '', pause: 60 },
-        { text: 'The stream works over TCP.', cls: 'w', pause: 700 },
-        { text: '', pause: 300 },
-        // --- rtsp serve --onvif ---
-        { text: '$ rtsp serve demo.mp4 --loop --onvif', cls: 'cmd', pause: 500, typing: true },
-        { text: '', pause: 250 },
-        { parts: [ { text: 'demo.mp4: ', cls: 'd' }, { text: 'H.264', cls: 'w' }, { text: ', 10.0 s, 25.00 fps', cls: 'd' } ], pause: 80 },
-        { text: 'rtsp://127.0.0.1:8554/live', cls: 'c', pause: 80 },
-        { parts: [ { text: 'ONVIF: ', cls: 'd' }, { text: 'discoverable on your network', cls: 'g' } ], pause: 0 },
+        { text: '$ rtsp serve --testsrc --loop', cls: 'cmd', pause: 500, typing: true,
+          html: '<span class="d">$ </span><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-flag">--testsrc</span> <span class="sh-flag">--loop</span>' },
+        { text: '', pause: 220 },
+        { parts: [ { text: 'testsrc: ', cls: 'd' }, { text: 'H.264', cls: 'w' }, { text: ', 640x480, 25.00 fps', cls: 'd' } ], pause: 110 },
+        { text: 'rtsp://127.0.0.1:8554/live', cls: 'c', pause: 320 },
+        { text: '', pause: 140 },
+        { parts: bar, pause: 55 },
+        { parts: bar, pause: 55 },
+        { parts: bar, pause: 55 },
+        { parts: bar, pause: 55 },
+        { parts: bar, pause: 55 },
+        { parts: bar, pause: 160 },
+        { text: '', pause: 120 },
+        { parts: [ { text: '▶ ', cls: 'g' }, { text: 'streaming', cls: 'w' }, { text: '  ·  1 player  ·  25.0 fps  ·  ', cls: 'd' }, { text: 'live', cls: 'g' } ], pause: 0 },
       ];
 
       function makeSpan(text, cls) {
@@ -446,11 +269,16 @@
         const node = cls ? document.createElement('span') : null;
         if (node) { node.className = cls; parent.appendChild(node); }
         const target = node || parent;
-        for (let i = 0; i < text.length; i++) { target.textContent += text[i]; await sleep(28 + Math.random() * 28); }
+        for (let i = 0; i < text.length; i++) { target.textContent += text[i]; await sleep(26 + Math.random() * 26); }
+        return node;
       }
       async function run() {
         for (const line of lines) {
-          if (line.typing) { await typeText(el, line.text, line.cls); el.appendChild(document.createTextNode('\n')); }
+          if (line.typing) {
+            const node = await typeText(el, line.text, line.cls);
+            if (node && line.html) node.innerHTML = line.html;  // swap plain typed text for highlighted tokens
+            el.appendChild(document.createTextNode('\n'));
+          }
           else if (line.parts) { for (const part of line.parts) el.appendChild(makeSpan(part.text, part.cls)); el.appendChild(document.createTextNode('\n')); }
           else { el.appendChild(makeSpan(line.text, line.cls)); el.appendChild(document.createTextNode('\n')); }
           if (line.pause) await sleep(line.pause);

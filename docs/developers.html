@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>rtsp-tools — for developers</title>
+  <meta name="description" content="Using rtsp-tools from scripts and AI agents: --json output, stable error codes, exit codes, and ONVIF integration for recorders and VMS.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="logo" href="index.html">rtsp-tools</a>
+      <div class="links">
+        <a href="index.html">Features</a>
+        <a href="benchmarks.html">Benchmarks</a>
+        <a href="developers.html" class="active">For Developers</a>
+        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+      </div>
+    </div>
+  </nav>
+  <div class="container">
+
+    <section id="hero">
+      <div class="eyebrow">For developers</div>
+      <h2>Built for scripts and agents</h2>
+      <p class="section-desc">
+        Nothing ever asks for input, and every command takes <code>--json</code>. Results go to
+        stdout as JSON, failures carry a stable <code>error.code</code>, and the exit code says
+        plainly what happened — so a shell loop or an AI agent gets the same straight answer a person
+        does.
+      </p>
+      <pre><code>$ <span class="sh-bin">rtsp</span> <span class="sh-sub">check</span> <span class="sh-arg">rtsp://192.168.1.10/stream1</span> <span class="sh-flag">--json</span>
+{"ok":false,"error":{"code":"login_needed","message":"the camera wants a login","advice":"Put the login in the URL, ..."}}</code></pre>
+    </section>
+
+    <section id="json">
+      <div class="eyebrow">Contract</div>
+      <h2>JSON, exit codes, and stdin</h2>
+      <p class="section-desc">
+        The JSON fields and the <code>error.code</code> values are a contract for scripts: they are
+        kept stable across releases.
+      </p>
+      <table>
+        <tbody>
+          <tr><td class="opt-key">one object</td><td><code>check</code>, <code>info</code>, <code>record</code> and <code>discover</code> print a single JSON object.</td></tr>
+          <tr><td class="opt-key">one per line</td><td><code>watch</code> and <code>serve</code> print newline-delimited JSON, each line an <code>event</code> (<code>ready</code>, <code>sample</code>, <code>summary</code>, …).</td></tr>
+          <tr><td class="opt-key">stdout / stderr</td><td>JSON goes to stdout; any other message goes to stderr, so a pipe stays clean.</td></tr>
+          <tr><td class="opt-key">exit codes</td><td><code>0</code> worked · <code>1</code> did not work · <code>2</code> wrong usage. <code>watch</code> exits <code>0</code> even if the stream broke — see <code>stable</code> in its last line.</td></tr>
+          <tr><td class="opt-key">--time &lt;S&gt;</td><td>Ends <code>watch</code>, <code>record</code> and <code>serve</code>, which otherwise run until <code>Ctrl-C</code> / <code>kill</code> (after which <code>record</code> and <code>watch</code> still finish up).</td></tr>
+          <tr><td class="opt-key">--port 0</td><td><code>serve --port 0 --json</code> picks a free port and prints the URL on its first line (<code>"event":"ready"</code>) — ideal for tests.</td></tr>
+          <tr><td class="opt-key">RTSP_LOGIN</td><td>An environment variable with <code>user:password</code>, to keep the login out of the process list.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="errors">
+      <div class="eyebrow">Error codes</div>
+      <h2>What can come back</h2>
+      <p class="section-desc">Every failure has a stable <code>error.code</code>, a plain <code>message</code>, and <code>advice</code> on how to fix it.</p>
+      <table>
+        <thead><tr><th>error.code</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td class="file">bad_url</td><td>The URL is not valid.</td></tr>
+          <tr><td class="file">unknown_host · unreachable · port_closed</td><td>No connection.</td></tr>
+          <tr><td class="file">not_rtsp</td><td>Something else uses the port.</td></tr>
+          <tr><td class="file">no_answer · connection_closed</td><td>It stopped talking.</td></tr>
+          <tr><td class="file">login_needed · wrong_login · login_unsupported · forbidden</td><td>Login.</td></tr>
+          <tr><td class="file">not_found</td><td>Wrong path.</td></tr>
+          <tr><td class="file">rejected</td><td>Another error from the camera; the message has its status.</td></tr>
+          <tr><td class="file">transport_refused · no_data</td><td>No video this way. Try <code>--tcp</code> or <code>--udp</code>.</td></tr>
+          <tr><td class="file">no_video · no_keyframe · unsupported · format_changed</td><td>The video itself.</td></tr>
+          <tr><td class="file">file_error · cannot_listen · usage</td><td>On this side.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="onvif">
+      <div class="eyebrow">ONVIF</div>
+      <h2>Discoverable fake cameras</h2>
+      <p class="section-desc">
+        Many recorders and video systems add a camera by finding it on the network, not by being
+        given its URL. With <code>--onvif</code>, a fake camera answers ONVIF, so they discover and
+        add it the same way — then pull the RTSP stream <code>rtsp serve</code> already serves. It is
+        deliberately small: WS-Discovery plus just enough of the device and media services to walk a
+        client from a probe to <code>GetStreamUri</code>. No XML or SOAP library; the binary stays
+        ~1&nbsp;MB.
+      </p>
+      <pre><code><span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>                      <span class="c"># found by a scan</span>
+<span class="sh-bin">rtsp</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span> <span class="sh-flag">--login</span> <span class="sh-arg">admin:secret</span></code></pre>
+
+      <h3>From a probe to the stream</h3>
+      <div class="flow-card">
+        <div class="flow">
+          WS-Discovery Probe &nbsp;<span class="arrow">→</span>&nbsp; ProbeMatch (the device-service URL)<br>
+          GetSystemDateAndTime &nbsp;<span class="note">(open, so a client can set its login clock)</span><br>
+          GetDeviceInformation &nbsp;<span class="arrow">→</span>&nbsp; GetServices / GetCapabilities &nbsp;<span class="arrow">→</span>&nbsp; media service URL<br>
+          GetProfiles &nbsp;<span class="arrow">→</span>&nbsp; the real codec, size and frame rate of the clip<br>
+          GetStreamUri &nbsp;<span class="arrow">→</span>&nbsp; <code>rtsp://&lt;ip&gt;:8554/live</code>
+        </div>
+      </div>
+
+      <h3>Two ways a system discovers cameras</h3>
+      <table>
+        <thead><tr><th>Discovery</th><th>What it does</th><th>Camera layout it needs</th></tr></thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--accent); white-space:nowrap;">Multicast<br>(WS-Discovery)</td>
+            <td>One probe to <code>239.255.255.250:3702</code>; every camera answers for itself.</td>
+            <td>Many cameras on one IP, each its own <code>--onvif-port</code>. Works out of the box.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--t-blue); white-space:nowrap;">IP-range scan</td>
+            <td>Probes each address in a range on one ONVIF port (usually 80).</td>
+            <td>One IP per camera, same port — give the host extra addresses or run one per container.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="insight">
+        Several fake cameras can run on one host, each its own <code>serve</code> process, and a
+        single multicast scan finds them all: the discovery socket binds the group with
+        <code>SO_REUSEADDR</code>, so every responder gets a copy of each probe and answers for
+        itself — the way separate real cameras would.
+      </div>
+
+      <h3>Operations answered</h3>
+      <div class="ops-card">
+        <ul class="ops">
+          <li>GetSystemDateAndTime</li>
+          <li>GetDeviceInformation</li>
+          <li>GetCapabilities</li>
+          <li>GetServices</li>
+          <li>GetServiceCapabilities</li>
+          <li>GetScopes</li>
+          <li>GetHostname</li>
+          <li>GetNetworkInterfaces</li>
+          <li>GetVideoSources</li>
+          <li>GetVideoSourceConfiguration(s)</li>
+          <li>GetVideoSourceConfigurationOptions</li>
+          <li>GetVideoEncoderConfiguration(s)</li>
+          <li>GetVideoEncoderConfigurationOptions</li>
+          <li>GetProfiles / GetProfile</li>
+          <li>GetStreamUri</li>
+          <li>WS-Discovery Probe / Hello</li>
+        </ul>
+      </div>
+      <div class="insight honest">
+        Not full ONVIF: no Profile S, events, PTZ or snapshots, and it streams only video. The login,
+        when set, is checked with WS-UsernameToken (<code>base64(SHA1(nonce + created + password))</code>)
+        for every call except the clock. H.265 clips are described through the Media10 service.
+      </div>
+
+      <h3>Options</h3>
+      <table>
+        <tbody>
+          <tr><td class="opt-key">--onvif</td><td>Answer ONVIF discovery and the device / media services.</td></tr>
+          <tr><td class="opt-key">--onvif-port &lt;PORT&gt;</td><td>Port of the ONVIF service [default: 8000]. Give each camera on a host its own.</td></tr>
+          <tr><td class="opt-key">--advertise &lt;IP&gt;</td><td>Address to put in ONVIF replies, for hosts where it cannot be worked out (e.g. Docker).</td></tr>
+          <tr><td class="opt-key">--login &lt;USER:PASSWORD&gt;</td><td>Require this login for ONVIF and for the stream.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Seeing what a system asks for</h3>
+      <p class="section-desc">
+        Every ONVIF call is logged to stderr, one line each, so pointing a strict system at the
+        camera shows the exact sequence its driver makes — and which calls were answered.
+      </p>
+      <pre><code>onvif 192.168.10.84: GetServiceCapabilities -> 200
+onvif 192.168.10.84: GetNetworkInterfaces -> 200
+onvif 192.168.10.84: GetProfiles -> 200
+onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
+    </section>
+
+    <footer>
+      <div class="foot-links">
+        <a href="index.html">Features</a>
+        <a href="benchmarks.html">Benchmarks</a>
+        <a href="https://github.com/JayashTripathy/rtsp-serve">GitHub</a>
+      </div>
+      <p>A small, dependency-free RTSP toolkit.</p>
+    </footer>
+  </div>
+</body>
+</html>
