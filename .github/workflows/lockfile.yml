@@ -1,0 +1,30 @@
+name: Lockfile
+
+# A dependency added to Cargo.toml without regenerating Cargo.lock builds fine
+# locally but leaves the committed lock stale, so a `--locked` or `--offline`
+# consumer (and reproducible builds) resolve a different graph than was tested.
+#
+# `cargo metadata --locked` resolves the graph and fails if the lock would have
+# to change — exactly that condition and nothing more. It does not re-resolve
+# the world the way `generate-lockfile` does.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cargo.lock is in sync with Cargo.toml
+        run: |
+          if ! cargo metadata --locked --format-version 1 > /dev/null; then
+            echo "::error::Cargo.lock is out of sync with Cargo.toml."
+            echo "Run 'cargo metadata --format-version 1 > /dev/null' and commit the updated Cargo.lock."
+            echo "Do not run 'cargo generate-lockfile' — it re-resolves every dependency."
+            exit 1
+          fi
