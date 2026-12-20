@@ -172,7 +172,7 @@ fn recordings_equal_the_original() {
     for name in ["h264.mp4", "h265.mp4"] {
         let path = folder.join(name);
         let path = path.to_str().unwrap();
-        let camera = Camera::start(name, &[]);
+        let camera = Camera::start(name, &["--once"]);
         for transport in ["--tcp", "--udp"] {
             let record = ["record", &camera.url, path, transport, "--force"];
             let (code, results) = camkit(&record);
@@ -188,7 +188,7 @@ fn recordings_equal_the_original() {
         // Served again, the recording gives the same video.
         let again = folder.join(format!("again-{name}"));
         let again = again.to_str().unwrap();
-        let copy = Camera::start(path, &[]);
+        let copy = Camera::start(path, &["--once"]);
         assert_eq!(camkit(&["record", &copy.url, again]).0, 0);
         assert!(std::fs::read(path).unwrap() == std::fs::read(again).unwrap());
     }
