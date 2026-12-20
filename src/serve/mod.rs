@@ -1,5 +1,6 @@
 //! The RTSP server: answers players, and sends each one the video at the speed it was made for.
 
+pub mod fault;
 pub mod mp4;
 mod rtp;
 pub mod testsrc;
@@ -8,6 +9,7 @@ use crate::auth::{self, random, Login};
 use crate::client::udp_pair;
 use crate::json::{object, Json};
 use crate::stop::say;
+use fault::{Kind, Schedule};
 use mp4::Video;
 use rtp::Packetizer;
 use std::future::pending;
@@ -52,6 +54,7 @@ pub struct Stream {
 pub struct Streams {
     pub list: Vec<Arc<Stream>>,
     pub is_json: bool,
+    pub faults: Schedule,
 }
 
 impl Streams {
@@ -78,6 +81,52 @@ impl Streams {
             ),
             false => eprintln!("{player} {path}: {text}"),
         }
+    }
+
+    /// Says when each fault starts and ends, so that a test knows what its players should see.
+    async fn announce_faults(&self) {
+        let mut after = None;
+        while let Some((at, moments)) = self.faults.next_moment(after) {
+            sleep_until(at).await;
+            after = Some(at);
+            for (fault, is_start) in moments {
+                self.announce(fault, is_start);
+            }
+        }
+    }
+
+    fn announce(&self, fault: &fault::Fault, is_start: bool) {
+        let path = fault.path.as_deref().unwrap_or("");
+        let seconds = fault.length.map(|length| length.as_secs_f64());
+        let every = fault.every.map(|every| every.as_secs_f64());
+        if self.is_json {
+            say!(
+                "{}",
+                object! {
+                    "event" => "fault",
+                    "fault" => fault.kind.name(),
+                    "state" => if is_start { "started" } else { "ended" },
+                    "path" => path,
+                    "seconds" => seconds,
+                    "every" => every,
+                }
+            );
+            return;
+        }
+        let which = match path {
+            "" => "every camera".to_string(),
+            path => path.to_string(),
+        };
+        let mut state = match (is_start, seconds) {
+            (false, _) => "over".to_string(),
+            (true, Some(0.0)) => "now".to_string(),
+            (true, Some(seconds)) => format!("for {seconds} s"),
+            (true, None) => "until camkit stops".to_string(),
+        };
+        if let (true, Some(every)) = (is_start, every) {
+            state += &format!(", again every {every} s");
+        }
+        eprintln!("fault {} on {which}: {state}", fault.kind.name());
     }
 }
 
@@ -138,8 +187,37 @@ struct Position {
 }
 
 pub async fn serve(listener: TcpListener, streams: Arc<Streams>) -> io::Result<()> {
+    let announcing = Arc::clone(&streams);
+    tokio::spawn(async move { announcing.announce_faults().await });
+    let at = listener.local_addr()?;
+    let mut listener = Some(listener);
     loop {
-        let (socket, address) = match listener.accept().await {
+        // A reboot of every camera closes the port, so that connecting is refused as with a real
+        // one. A reboot of one of several, which share the port, is done per connection instead.
+        let reboot = streams.faults.next_reboot_of_all(Instant::now());
+        let accepting = async {
+            match &listener {
+                Some(listener) => listener.accept().await,
+                None => pending().await,
+            }
+        };
+        let accepted = tokio::select! {
+            accepted = accepting => accepted,
+            () = async {
+                match reboot {
+                    Some((from, _)) => sleep_until(from).await,
+                    None => pending().await,
+                }
+            } => {
+                let Some((_, until)) = reboot else { continue };
+                // Closed while it is off.
+                drop(listener.take());
+                sleep_until(until).await;
+                listener = Some(listen_again(at).await);
+                continue;
+            }
+        };
+        let (socket, address) = match accepted {
             Ok(accepted) => accepted,
             Err(e) => {
                 // Usually too many open files; some may close soon.
@@ -161,6 +239,19 @@ pub async fn serve(listener: TcpListener, streams: Arc<Streams>) -> io::Result<(
                 Err(e) => streams.log("error", "", address, &e.to_string()),
             }
         });
+    }
+}
+
+/// The port again after a reboot. Another program may have taken it meanwhile; keep trying.
+async fn listen_again(at: SocketAddr) -> TcpListener {
+    loop {
+        match TcpListener::bind(at).await {
+            Ok(listener) => return listener,
+            Err(e) => {
+                eprintln!("cannot listen on {at} again after the reboot: {e}");
+                sleep(Duration::from_secs(1)).await;
+            }
+        }
     }
 }
 
@@ -334,16 +425,27 @@ struct Player {
     origin: Instant,
     next: Position,
     next_report: Instant,
+    /// When the last frame was sent, to know what faults started since.
+    last_sent: Instant,
 }
 
 impl Session<'_> {
     async fn run(&mut self, mut requests: mpsc::Receiver<io::Result<Request>>) -> io::Result<()> {
         loop {
+            let faults = &self.streams.faults;
+            let path = self.stream.map(|stream| stream.path.as_str());
+            // A camera that reboots drops everyone.
+            if path.is_some_and(|path| faults.is_on(path, Kind::Reboot, Instant::now())) {
+                return Ok(());
+            }
+            let reboot = path.and_then(|path| faults.next(path, Kind::Reboot, Instant::now()));
             let due = self.closes_at.or_else(|| {
                 let player = self.player.as_ref()?;
                 let stream = self.stream?;
                 let time = stream.time_of(player.next);
-                Some(player.origin + stream.to_duration(time))
+                let due = player.origin + stream.to_duration(time);
+                // A frozen camera sends nothing until it thaws.
+                Some(faults.until(&stream.path, Kind::Freeze, due).unwrap_or(due))
             });
             let reports = match &self.player {
                 Some(Player { delivery: Delivery::Udp { reports, .. }, .. }) => {
@@ -369,6 +471,12 @@ impl Session<'_> {
                     }
                     None => return Ok(()),
                 },
+                () = async {
+                    match reboot {
+                        Some(reboot) => sleep_until(reboot).await,
+                        None => pending().await,
+                    }
+                } => return Ok(()),
                 from = async {
                     match reports {
                         Some(reports) => reports.recv_from(&mut report).await,
@@ -427,15 +535,27 @@ impl Session<'_> {
             self.stream = Some(found);
         }
         let is_ours = stream.is_some();
+        let now = Instant::now();
+        let faults = &self.streams.faults;
+        let has_fault = |kind| stream.is_some_and(|s| faults.is_on(&s.path, kind, now));
+        if has_fault(Kind::Reboot) {
+            // It is off: no answer, and the connection goes.
+            return Ok(false);
+        }
         let session = format!("Session: {};timeout={SESSION_TIMEOUT}\r\n", self.id);
         let mut body = String::new();
         let mut player = None;
         let authorization = request.header("authorization");
-        let is_allowed = stream.and_then(|s| s.login.as_ref()).is_none_or(|login| {
-            let header = authorization.unwrap_or_default();
-            auth::is_allowed(login, header, &request.method, &request.url, &self.nonce)
-        });
+        let is_allowed = !has_fault(Kind::Auth)
+            && stream.and_then(|s| s.login.as_ref()).is_none_or(|login| {
+                let header = authorization.unwrap_or_default();
+                auth::is_allowed(login, header, &request.method, &request.url, &self.nonce)
+            });
+        let is_busy = has_fault(Kind::Busy) && self.player.is_none();
         let (status, headers) = match request.method.as_str() {
+            "DESCRIBE" | "SETUP" | "PLAY" if is_busy => {
+                ("503 Service Unavailable", "Retry-After: 5\r\n".to_string())
+            }
             // Real cameras tell anyone what they can do, too.
             method if !is_allowed && method != "OPTIONS" => {
                 // The first try is always without one, to find out how to log in.
@@ -551,6 +671,7 @@ impl Session<'_> {
             origin: now.checked_sub(ahead).unwrap_or(now),
             next,
             next_report: now,
+            last_sent: now,
         })
     }
 
@@ -579,6 +700,32 @@ impl Session<'_> {
         if is_udp && self.last_seen.elapsed() > Duration::from_secs(SESSION_TIMEOUT + 10) {
             return Ok(false);
         }
+        let faults = &self.streams.faults;
+        let due = stream.to_duration(stream.time_of(player.next));
+        if faults.is_on(&stream.path, Kind::Freeze, player.origin + due) {
+            // Thawed. A live camera goes on with what it sees now; a video played once goes on
+            // where it stopped, later.
+            match stream.is_loop {
+                true => {
+                    let newest = stream.keyframe_at(now - player.origin);
+                    player.next = newest.max(player.next);
+                }
+                false => player.origin += now.saturating_duration_since(player.origin + due),
+            }
+        }
+        if faults.starts_between(&stream.path, Kind::Jump, player.last_sent, now) {
+            // As after a restart of the encoder: new numbers, and the next frame a keyframe.
+            let random = random();
+            let channels = player.delivery.channels();
+            player.packetizer =
+                Packetizer::new(video.codec, channels, random as u32, (random >> 32) as u16);
+            player.first_tick = (random >> 16) as u32;
+            if stream.is_loop {
+                player.next = stream.keyframe_at(now - player.origin).max(player.next);
+            }
+            player.next_report = now;
+        }
+        player.last_sent = now;
         let elapsed = now - player.origin;
         let due = stream.to_duration(stream.time_of(player.next));
         if stream.is_loop && elapsed.saturating_sub(due) > TOO_LATE {

@@ -3,6 +3,7 @@
 mod address;
 mod auth;
 mod check;
+mod cli;
 mod client;
 mod color;
 mod discover;
@@ -36,137 +37,6 @@ use stop::say;
 use tokio::net::TcpListener;
 use tokio::time::Instant;
 
-const HELP: &str = "\
-A fake RTSP camera in one command, with the tools to check, watch and record real ones.
-
-Usage: camkit <COMMAND> [OPTIONS]
-
-Commands:
-  serve  <FILE>        Be a fake camera: serve an MP4 file as an RTSP stream
-  discover             Find ONVIF cameras on the local network and show their addresses
-  check  <URL>         Find out step by step why a camera does or does not work
-  info   <URL>         Show codec, size, frame rate, bitrate, keyframes and sound
-  watch  <URL>         Measure how stable a stream is, every second
-  record <URL> <FILE>  Save a stream to an MP4 file, without encoding it again
-
-`camkit <COMMAND> --help` shows the options of a command.
-
-For scripts and AI agents:
-  --json       Every command has it. Results go to stdout, as one JSON object, or one per line
-               from `watch` and `serve`. Failures have error.code, error.message, error.advice
-  --time <S>   Ends `watch`, `record` and `serve`, which otherwise run until stopped
-  RTSP_LOGIN   Environment variable with user:password, to keep it out of command lines
-  Exit codes   0 worked, 1 did not work, 2 wrong usage. Nothing ever asks for input
-
-Examples:
-  camkit serve video.mp4 --loop
-  camkit discover
-  camkit check 'rtsp://admin:secret@192.168.1.10/stream1'
-  camkit info rtsp://192.168.1.10/stream1 --login admin:secret --json
-  camkit watch rtsp://192.168.1.10/stream1 --time 60 --json
-  camkit record rtsp://192.168.1.10/stream1 clip.mp4 --time 30
-";
-
-const CLIENT_HELP: &str = "  \
-  --login <USER:PASSWORD>  Login, if it is not in the URL. Also read from RTSP_LOGIN
-  --tcp, --udp             How to get the video
-  --timeout <S>            Seconds to wait for an answer or for video [default: 10]
-  --json                   Print JSON
-";
-
-const CHECK_HELP: &str = "\
-Find out step by step why a camera does or does not work.
-
-Usage: camkit check [OPTIONS] <URL>
-
-Tries the address, RTSP, login and path, then waits for a picture over TCP and over UDP. One of
-them is enough for exit code 0. A wrong password is tried only once, as more can lock a camera.
-
-Options:
-";
-
-const DISCOVER_HELP: &str = "\
-Find ONVIF cameras on the local network and show each one's address and device service.
-
-Usage: camkit discover [OPTIONS]
-
-Sends a WS-Discovery probe to the ONVIF multicast group and lists every camera that answers.
-Cameras on another subnet, or behind a firewall that blocks multicast, do not appear even when
-`camkit check` can still reach them by their address.
-
-With --json, prints one object with a `count` and a `cameras` array.
-
-Options:
-    --time <S>               Seconds to listen for answers [default: 3]
-    --json                   Print JSON
-";
-
-const INFO_HELP: &str = "\
-Show codec, size, frame rate, bitrate, keyframes and sound. Takes 3 to 12 seconds to measure.
-
-Usage: camkit info [OPTIONS] <URL>
-
-Options:
-";
-
-const WATCH_HELP: &str = "\
-Measure how stable a stream is, reconnecting when it breaks, and sum up at the end.
-
-Usage: camkit watch [OPTIONS] <URL>
-
-With --json, prints one object per line, with `event` one of: connected, sample, disconnected,
-cannot_connect, summary. The summary has `stable`: true if nothing was lost, stalled or broke.
-
-Options:
-    --time <S>               Stop after this many seconds [default: at Ctrl-C]
-    --every <S>              Seconds between lines [default: 1]
-";
-
-const RECORD_HELP: &str = "\
-Save a stream to an MP4 file, without encoding it again. Video only, no sound.
-
-Usage: camkit record [OPTIONS] <URL> <FILE>
-
-The file can be played even if recording is cut off. It starts at the first keyframe.
-
-Options:
-    --time <S>               Seconds of video to record [default: until Ctrl-C]
-    --force                  Replace the file if it exists
-";
-
-const SERVE_HELP: &str = "\
-Be a camera: serve an MP4 or MOV file with H.264 or H.265 video as an RTSP stream.
-
-Usage: camkit serve [OPTIONS] <FILE>
-       camkit serve --testsrc[=WIDTHxHEIGHT@FPS] [OPTIONS]
-
-With --streams N, one process serves N cameras over one port, at paths /live1 … /liveN (from
---path), sharing the file (or a per-stream labelled test pattern). With --onvif each is its own
-discoverable ONVIF camera, on its own port from --onvif-port upward.
-
-With --json, the first line has `event` ready and the `url`, and a line follows for whatever a
-player does. Port 0 picks a free port.
-
-Options:
-    --testsrc[=WxH@FPS]      Serve a built-in colour-bar test pattern instead of a file, so no MP4
-                             is needed [default: 640x480@25]. Uncompressed, so use it to test one
-                             or a few streams, not for density
-    --streams <N>            Serve N cameras at once over one port, at /live1 … /liveN [default: 1]
-  -l, --loop                 Play forever, the same to everyone, like a live camera. Without it,
-                             each player gets the video once, from the start
-  -p, --port <PORT>          Port to listen on [default: 8554]
-    --path <PATH>            Path in the stream's URL [default: /live]
-    --host <IP>              Address to listen on [default: 127.0.0.1, this computer only].
-                             0.0.0.0 lets the whole network watch
-    --login <USER:PASSWORD>  Ask players for this login. Also read from RTSP_LOGIN
-    --onvif                  Also answer ONVIF discovery, so a VMS finds and adds the camera on
-                             its own. One responder serves every camera on the host
-    --onvif-port <PORT>      Port for the ONVIF service [default: 8000]
-    --advertise <IP>         Address to put in ONVIF replies, for hosts where it cannot be guessed
-    --time <S>               Stop after this many seconds [default: at Ctrl-C]
-    --json                   Print JSON
-";
-
 /// All options of all commands. Each command accepts only its own.
 #[derive(Default)]
 struct Options {
@@ -186,11 +56,16 @@ struct Options {
     advertise: Option<IpAddr>,
     testsrc: Option<String>,
     streams: Option<usize>,
+    name: Option<String>,
+    id: Option<String>,
+    faults: Vec<serve::fault::Fault>,
     json: bool,
 }
 
 enum Outcome {
     Worked,
+    /// Clap said why already.
+    WrongUsage,
     /// It said so already.
     Failed,
 }
@@ -198,12 +73,6 @@ enum Outcome {
 enum Failure {
     Usage(String),
     Problem(Problem),
-}
-
-impl From<lexopt::Error> for Failure {
-    fn from(error: lexopt::Error) -> Self {
-        Failure::Usage(error.to_string())
-    }
 }
 
 impl From<Problem> for Failure {
@@ -219,74 +88,6 @@ impl From<bool> for Outcome {
             false => Outcome::Failed,
         }
     }
-}
-
-fn parse(
-    parser: &mut lexopt::Parser,
-    allowed: &[&str],
-    values: usize,
-    is_json: &mut bool,
-) -> Result<Options, Failure> {
-    use lexopt::prelude::*;
-    let mut options = Options::default();
-    while let Some(argument) = parser.next()? {
-        let name = match argument {
-            Value(value) if options.values.len() < values => {
-                options.values.push(value);
-                continue;
-            }
-            Short('l') => "loop".to_string(),
-            Short('p') => "port".to_string(),
-            Long(name) => name.to_string(),
-            _ => return Err(argument.unexpected().into()),
-        };
-        if name != "json" && !allowed.contains(&name.as_str()) {
-            return Err(Failure::Usage(format!("this command has no option --{name}")));
-        }
-        let mut seconds = || -> Result<Option<Duration>, Failure> {
-            let seconds: f64 = parser.value()?.parse()?;
-            // Also says no to "nan" and to more than a century.
-            match seconds > 0.0 && seconds < 4e9 {
-                true => Ok(Some(Duration::from_secs_f64(seconds))),
-                false => Err(Failure::Usage(format!("--{name} must be more than 0 seconds"))),
-            }
-        };
-        match name.as_str() {
-            "json" => (options.json, *is_json) = (true, true),
-            "tcp" => options.transport = Some(Transport::Tcp),
-            "udp" => options.transport = Some(Transport::Udp),
-            "timeout" => options.timeout = seconds()?,
-            "time" => options.time = seconds()?,
-            "every" => options.every = seconds()?,
-            "force" => options.force = true,
-            "loop" => options.is_loop = true,
-            "port" => options.port = Some(parser.value()?.parse()?),
-            "host" => options.host = Some(parser.value()?.parse()?),
-            "path" => options.path = Some(parser.value()?.string()?),
-            "onvif" => options.onvif = true,
-            "onvif-port" => options.onvif_port = Some(parser.value()?.parse()?),
-            "streams" => {
-                let count: usize = parser.value()?.parse()?;
-                if count == 0 {
-                    return Err(Failure::Usage("--streams must be at least 1".into()));
-                }
-                options.streams = Some(count);
-            }
-            "advertise" => options.advertise = Some(parser.value()?.parse()?),
-            // Takes an optional spec only as --testsrc=WxH@FPS; bare --testsrc uses the defaults.
-            "testsrc" => {
-                let spec = parser.optional_value().map(|v| v.string()).transpose()?;
-                options.testsrc = Some(spec.unwrap_or_default());
-            }
-            "login" => options.login = Some(Login::parse(&parser.value()?.string()?)),
-            _ => return Err(Failure::Usage(format!("unknown option --{name}"))),
-        }
-    }
-    if options.login.is_none() {
-        let login = std::env::var("RTSP_LOGIN").ok();
-        options.login = login.filter(|login| !login.is_empty()).map(|login| Login::parse(&login));
-    }
-    Ok(options)
 }
 
 impl Options {
@@ -307,69 +108,17 @@ impl Options {
 }
 
 async fn run(is_json: &mut bool) -> Result<Outcome, Failure> {
-    let mut arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let arguments: Vec<OsString> = std::env::args_os().collect();
     // Before anything else, so that a usage error is JSON too.
-    *is_json = arguments.iter().any(|argument| argument == "--json");
-    let wants = |names: [&str; 2]| arguments.iter().any(|a| names.iter().any(|name| a == name));
-    let (wants_help, wants_version) = (wants(["-h", "--help"]), wants(["-V", "--version"]));
-    let command = match arguments.first() {
-        Some(first) if !first.to_string_lossy().starts_with('-') => {
-            arguments.remove(0).to_string_lossy().into_owned()
-        }
-        _ => String::new(),
+    *is_json = arguments.iter().skip(1).any(|argument| argument == "--json");
+    let (command, options) = match cli::parse(arguments, *is_json) {
+        cli::Parsed::Run(command, options) => (command, *options),
+        cli::Parsed::Done { wrong_usage: false } => return Ok(Outcome::Worked),
+        cli::Parsed::Done { wrong_usage: true } => return Ok(Outcome::WrongUsage),
+        cli::Parsed::WrongUsage(message) => return Err(Failure::Usage(message)),
     };
-    let client = ["login", "tcp", "udp", "timeout"];
-    let (help, has_client_options, more, values): (_, _, &[&str], _) = match command.as_str() {
-        "discover" => (DISCOVER_HELP, false, &["time"], 0),
-        "check" => (CHECK_HELP, true, &[], 1),
-        "info" => (INFO_HELP, true, &[], 1),
-        "watch" => (WATCH_HELP, true, &["time", "every"], 1),
-        "record" => (RECORD_HELP, true, &["time", "force"], 2),
-        "serve" => {
-            let more = &[
-                "login",
-                "loop",
-                "port",
-                "path",
-                "host",
-                "time",
-                "onvif",
-                "onvif-port",
-                "advertise",
-                "testsrc",
-                "streams",
-            ];
-            (SERVE_HELP, false, more, 1)
-        }
-        "" if wants_version => {
-            say!("camkit {}", env!("CARGO_PKG_VERSION"));
-            return Ok(Outcome::Worked);
-        }
-        "help" => {
-            print!("{HELP}");
-            return Ok(Outcome::Worked);
-        }
-        "" if wants_help => {
-            print!("{HELP}");
-            return Ok(Outcome::Worked);
-        }
-        "" => return Err(Failure::Usage("give a command; see camkit --help".into())),
-        other => {
-            return Err(Failure::Usage(format!(
-                "there is no command \"{other}\"; see camkit --help"
-            )));
-        }
-    };
-    if wants_help {
-        print!("{help}{}", if has_client_options { CLIENT_HELP } else { "" });
-        return Ok(Outcome::Worked);
-    }
-    let client: &[&str] = if has_client_options { &client } else { &[] };
-    let allowed = [client, more].concat();
-    let mut parser = lexopt::Parser::from_args(arguments);
-    let options = parse(&mut parser, &allowed, values, is_json)?;
     let json = options.json;
-    Ok(match command.as_str() {
+    Ok(match command {
         "discover" => {
             discover::run(options.time, json).await?;
             Outcome::Worked
@@ -406,7 +155,31 @@ enum Feed {
     Testsrc(serve::testsrc::Spec),
 }
 
+/// Each camera, and each player, takes open files: sockets, and the video file. macOS allows a
+/// process 256 by default, too few for a few hundred cameras with ONVIF. Most servers raise the
+/// limit as far as the system lets them, and so does `serve`.
+#[cfg(unix)]
+fn allow_more_open_files() {
+    // SAFETY: plain calls with a pointer to a local value.
+    unsafe {
+        let mut limit: libc::rlimit = std::mem::zeroed();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) != 0 || limit.rlim_cur >= limit.rlim_max
+        {
+            return;
+        }
+        let current = limit.rlim_cur;
+        limit.rlim_cur = limit.rlim_max;
+        // macOS refuses more than its per-process maximum even when the hard limit is higher.
+        if libc::setrlimit(libc::RLIMIT_NOFILE, &limit) != 0 {
+            limit.rlim_cur = limit.rlim_max.min(10240).max(current);
+            libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+        }
+    }
+}
+
 async fn serve(options: Options) -> Result<(), Failure> {
+    #[cfg(unix)]
+    allow_more_open_files();
     if options.testsrc.is_some() && !options.values.is_empty() {
         return Err(Failure::Usage("give a file or --testsrc, not both".into()));
     }
@@ -450,6 +223,9 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
     }
     let count = options.streams.unwrap_or(1);
     let host = options.host.unwrap_or([127, 0, 0, 1].into());
+    if !options.onvif && (options.name.is_some() || options.id.is_some()) {
+        return Err(Failure::Usage("--name and --id are for --onvif".into()));
+    }
 
     // One camera, or a numbered set sharing the listener. Looping cameras start at different points
     // in the clip, so their keyframes and packets do not all fire at once.
@@ -457,6 +233,12 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
         1 => vec![format!("/{base}")],
         n => (1..=n).map(|i| format!("/{base}{i}")).collect(),
     };
+    for fault in &options.faults {
+        if let Some(path) = fault.path.as_ref().filter(|path| !paths.contains(path)) {
+            let message = format!("--fault: there is no camera at {path}; there is {}", paths[0]);
+            return Err(Failure::Usage(message));
+        }
+    }
     let now = Instant::now();
     // A file is opened once and shared by every camera. A test pattern is drawn per camera, each
     // labelled with its path, so streams can be told apart; those share nothing.
@@ -590,11 +372,13 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             media::Codec::H264 => "H264",
             _ => "H265",
         };
-        let base_name = match feed {
-            Feed::File(file) => file
+        let machine = onvif::machine();
+        let base_name = match (&options.name, feed) {
+            (Some(name), _) => name.clone(),
+            (None, Feed::File(file)) => file
                 .file_stem()
                 .map_or_else(|| "camera".into(), |s| s.to_string_lossy().into_owned()),
-            Feed::Testsrc(_) => "testsrc".to_string(),
+            (None, Feed::Testsrc(_)) => "testsrc".to_string(),
         };
         // One ONVIF service per camera, each on its own port from --onvif-port upward, each its own
         // identity. One responder (built inside onvif::start) answers a scan for all of them.
@@ -603,7 +387,12 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             .iter()
             .enumerate()
             .map(|(i, stream)| {
-                let device_uuid = onvif::uuid();
+                // Not random, so a VMS knows the camera again after a restart.
+                let seed = match &options.id {
+                    Some(id) => format!("id|{id}|{}", stream.path),
+                    None => format!("{machine}|{}|{}", onvif_base + i as u16, stream.path),
+                };
+                let device_uuid = onvif::device_uuid(&seed);
                 let serial = device_uuid.split('-').next().unwrap_or("00000000").to_uppercase();
                 // A stable, locally-administered MAC from the id; systems like Milestone key on it.
                 let hex: String = device_uuid.chars().filter(|c| c.is_ascii_hexdigit()).collect();
@@ -689,8 +478,9 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             }
         }
     }
-    let serving =
-        serve::serve(listener, Arc::new(serve::Streams { list: streams, is_json: options.json }));
+    let faults = serve::fault::Schedule::new(options.faults.clone(), Instant::now());
+    let streams = serve::Streams { list: streams, is_json: options.json, faults };
+    let serving = serve::serve(listener, Arc::new(streams));
     match options.time {
         Some(time) => {
             let _ = tokio::time::timeout(time, serving).await;
@@ -708,6 +498,7 @@ async fn main() -> ExitCode {
     let (code, problem, exit) = match run(&mut is_json).await {
         Ok(Outcome::Worked) => return ExitCode::SUCCESS,
         Ok(Outcome::Failed) => return ExitCode::from(1),
+        Ok(Outcome::WrongUsage) => return ExitCode::from(2),
         Err(Failure::Usage(message)) => {
             let error = object! { "code" => "usage", "message" => message.as_str() };
             (error, (message, None), 2)

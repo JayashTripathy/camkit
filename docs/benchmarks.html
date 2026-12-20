@@ -168,7 +168,7 @@
       <div class="insight">
         ffmpeg <code>-c copy</code>, VLC and <code>camkit serve</code> all do the same work — read
         stored packets, wrap them in RTP, pace them to the socket — so CPU is a wash. The gap is
-        footprint: a single ~1&nbsp;MB static binary that does <code>seek + read + packetize</code>
+        footprint: a single, super small static binary that does <code>seek + read + packetize</code>
         with a small buffer, versus loading libav* or VLC's module tree.
       </div>
     </section>
@@ -183,7 +183,7 @@
       </p>
       <ul style="font-size:14px; color:var(--dim); line-height:2; list-style:none;">
         <li><strong style="color:var(--fg)">Host:</strong> a mid-range 8-core x86-64 Linux desktop with 32&nbsp;GB RAM.</li>
-        <li><strong style="color:var(--fg)">Tools:</strong> recent ffmpeg and VLC releases; <code>camkit</code> built in release mode (LTO, <code>codegen-units=1</code>, stripped — ~1&nbsp;MB).</li>
+        <li><strong style="color:var(--fg)">Tools:</strong> recent ffmpeg and VLC releases; <code>camkit</code> built in release mode (LTO, <code>codegen-units=1</code>, stripped).</li>
         <li><strong style="color:var(--fg)">CPU:</strong> <code>utime+stime</code> from <code>/proc/&lt;pid&gt;/stat</code> over 6 s — true CPU time, not <code>ps</code>'s lifetime average.</li>
         <li><strong style="color:var(--fg)">RSS:</strong> peak of <code>/proc/&lt;pid&gt;/statm</code> over the window.</li>
         <li>Each server streams in real time, with a real player (<code>camkit watch</code>) pulling the copy-class servers so they actually do work.</li>

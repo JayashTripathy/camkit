@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>camkit — for developers</title>
-  <meta name="description" content="Using camkit from scripts and AI agents: --json output, stable error codes, exit codes, and ONVIF integration for recorders and VMS.">
+  <meta name="description" content="Using camkit from scripts and AI agents: --json output, stable error codes, exit codes, ONVIF integration for recorders and VMS, and faults on a schedule for recovery tests.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -47,7 +47,7 @@
       <table>
         <tbody>
           <tr><td class="opt-key">one object</td><td><code>check</code>, <code>info</code>, <code>record</code> and <code>discover</code> print a single JSON object.</td></tr>
-          <tr><td class="opt-key">one per line</td><td><code>watch</code> and <code>serve</code> print newline-delimited JSON, each line an <code>event</code> (<code>ready</code>, <code>sample</code>, <code>summary</code>, …).</td></tr>
+          <tr><td class="opt-key">one per line</td><td><code>watch</code> and <code>serve</code> print newline-delimited JSON, each line an <code>event</code> (<code>ready</code>, <code>sample</code>, <code>summary</code>, <code>fault</code>, …).</td></tr>
           <tr><td class="opt-key">stdout / stderr</td><td>JSON goes to stdout; any other message goes to stderr, so a pipe stays clean.</td></tr>
           <tr><td class="opt-key">exit codes</td><td><code>0</code> worked · <code>1</code> did not work · <code>2</code> wrong usage. <code>watch</code> exits <code>0</code> even if the stream broke — see <code>stable</code> in its last line.</td></tr>
           <tr><td class="opt-key">--time &lt;S&gt;</td><td>Ends <code>watch</code>, <code>record</code> and <code>serve</code>, which otherwise run until <code>Ctrl-C</code> / <code>kill</code> (after which <code>record</code> and <code>watch</code> still finish up).</td></tr>
@@ -86,8 +86,8 @@
         given its URL. With <code>--onvif</code>, a fake camera answers ONVIF, so they discover and
         add it the same way — then pull the RTSP stream <code>camkit serve</code> already serves. It is
         deliberately small: WS-Discovery plus just enough of the device and media services to walk a
-        client from a probe to <code>GetStreamUri</code>. No XML or SOAP library; the binary stays
-        ~1&nbsp;MB.
+        client from a probe to <code>GetStreamUri</code>. No XML or SOAP library, so the binary stays
+        super small.
       </p>
       <pre><code><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>                      <span class="c"># found by a scan</span>
 <span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span> <span class="sh-flag">--login</span> <span class="sh-arg">admin:secret</span></code></pre>
@@ -160,8 +160,19 @@
           <tr><td class="opt-key">--onvif-port &lt;PORT&gt;</td><td>Port of the ONVIF service [default: 8000]. Give each camera on a host its own.</td></tr>
           <tr><td class="opt-key">--advertise &lt;IP&gt;</td><td>Address to put in ONVIF replies, for hosts where it cannot be worked out (e.g. Docker).</td></tr>
           <tr><td class="opt-key">--login &lt;USER:PASSWORD&gt;</td><td>Require this login for ONVIF and for the stream.</td></tr>
+          <tr><td class="opt-key">--name &lt;NAME&gt;</td><td>Name a recorder shows for the camera [default: the file's name]. With <code>--streams</code>, numbered <code>NAME-1</code>, <code>NAME-2</code>, …</td></tr>
+          <tr><td class="opt-key">--id &lt;TEXT&gt;</td><td>What the ONVIF id, serial and MAC are made from, for hosts where the computer, port or path change between runs (e.g. a new container each time).</td></tr>
         </tbody>
       </table>
+
+      <h3>The same camera after a restart</h3>
+      <p class="section-desc">
+        Recorders know a camera by its ONVIF id and MAC address: UniFi Protect keys on both, Home
+        Assistant on the MAC. camkit makes them from this computer, the ONVIF port and the path, so
+        they stay the same across restarts and the recorder reconnects to the camera it already has,
+        instead of adding a new one. The serial number comes from the same id. Where those inputs
+        change from run to run, give <code>--id</code> and they are made from that instead.
+      </p>
 
       <h3>Seeing what a system asks for</h3>
       <p class="section-desc">
@@ -172,6 +183,57 @@
 onvif 192.168.10.84: GetNetworkInterfaces -> 200
 onvif 192.168.10.84: GetProfiles -> 200
 onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
+    </section>
+
+    <section id="faults">
+      <div class="eyebrow">Faults</div>
+      <h2>Breaking the camera on purpose</h2>
+      <p class="section-desc">
+        Players and recorders must survive cameras that freeze, reboot or turn them away, and that is
+        hard to test with real hardware. <code>--fault</code> makes the fake camera fail on a
+        schedule, the same way every run, so a test can check that its players recover.
+      </p>
+      <pre><code><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--fault</span> <span class="sh-arg">freeze@30:10</span>                       <span class="c"># no video from 30 s to 40 s</span>
+<span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--streams</span> <span class="sh-arg">32</span> <span class="sh-flag">--fault</span> <span class="sh-arg">live7=reboot@60:20</span>  <span class="c"># one camera of 32</span>
+<span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">video.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--fault</span> <span class="sh-arg">reboot@60:10/300</span>                   <span class="c"># and again every 5 minutes</span></code></pre>
+
+      <h3>Writing a fault</h3>
+      <table>
+        <tbody>
+          <tr><td class="opt-key">KIND@START</td><td>Which fault, and when: seconds after serving starts.</td></tr>
+          <tr><td class="opt-key">:SECONDS</td><td>How long it lasts. Without it, until camkit stops.</td></tr>
+          <tr><td class="opt-key">/EVERY</td><td>Repeat it this long after each start, until camkit stops. Must be longer than <code>SECONDS</code>, which it needs.</td></tr>
+          <tr><td class="opt-key">PATH=</td><td>In front: only the camera at this path, one of <code>--streams</code>. Without it, every camera.</td></tr>
+        </tbody>
+      </table>
+      <p class="section-desc">Give <code>--fault</code> as many times as needed. A mistake is a usage error (exit code <code>2</code>) that says what is wrong.</p>
+
+      <h3>Kinds</h3>
+      <table>
+        <thead><tr><th>Kind</th><th>What players see</th></tr></thead>
+        <tbody>
+          <tr><td class="file">freeze</td><td>No video, not even RTCP reports, but the connection stays and requests are answered. Afterwards the video goes on from now, at a keyframe, as a live camera would.</td></tr>
+          <tr><td class="file">reboot</td><td>Dropped, and new connections refused until it is over. For one camera of several, which share a port, new connections to it are closed instead.</td></tr>
+          <tr><td class="file">busy</td><td>New players get <code>503 Service Unavailable</code> with <code>Retry-After</code>; those watching go on.</td></tr>
+          <tr><td class="file">auth</td><td>Every login is wrong, as after its password changed. Keep-alives get <code>401</code> too.</td></tr>
+          <tr><td class="file">jump</td><td>New SSRC, sequence numbers and timestamps, at once, as after the encoder restarted. Takes no <code>SECONDS</code>.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Knowing when</h3>
+      <p class="section-desc">
+        With <code>--json</code>, every time a fault starts and ends there is a line, so a test can
+        wait for it and then check what its player did. <code>path</code> is empty for a fault on
+        every camera; <code>seconds</code> is <code>null</code> for one that lasts until camkit stops,
+        and <code>every</code> for one that does not repeat.
+      </p>
+      <pre><code>{"event":"fault","fault":"reboot","state":"started","path":"","seconds":10,"every":300}
+{"event":"fault","fault":"reboot","state":"ended","path":"","seconds":10,"every":300}</code></pre>
+      <div class="insight honest">
+        These are faults only a camera can make. Faults on the network, such as packet loss, delay,
+        jitter and limited bandwidth, are better made with <code>tc netem</code> or Toxiproxy in
+        front of camkit. During a <code>reboot</code>, the ONVIF service keeps answering.
+      </div>
     </section>
 
     <footer>

@@ -11,7 +11,34 @@ or `Maintenance`. Keep entries concise and written for the person who uses
 `camkit`. The JSON output fields and the error codes in `Problem::code` are a
 contract for scripts: note any change to them here.
 
-## [Unreleased]
+## [0.0.2] - 2026-12-20
+
+### Added
+
+- `camkit completions <SHELL>` prints a Tab completion script for bash, zsh, fish, PowerShell
+  or Elvish.
+- `--fault KIND@START[:SECONDS][/EVERY]` on `camkit serve` breaks the camera on a schedule, once
+  or repeating, to test how players recover: `freeze`, `reboot`, `busy`, `auth` and `jump`.
+  `PATH=` in front targets one camera of `--streams`. With `--json`, each fault prints a new
+  `"event":"fault"` line when it starts and ends.
+- `--once` on `camkit serve` gives each player the video once, from its start, as `serve`
+  did without `--loop` before.
+- `--name` and `--id` on `camkit serve --onvif` set the name a recorder shows and what the
+  camera's id is made from.
+
+### Changed
+
+- `camkit serve` loops by default, like a live camera. `--loop` is still accepted; give
+  `--once` to play the video once.
+- The command line is parsed with clap. A mistyped option now suggests the right one, such as
+  `--streams` for `--streems`. Usage errors still exit with code 2 and, with `--json`, still
+  print `"code":"usage"`, but their message text has changed. The binary grows by about 400 KB.
+- `camkit serve` raises its own limit on open files as far as the system allows, so a
+  thousand cameras with `--onvif` start on macOS, which allows 256 by default. When the limit
+  is still too low, the advice says how to raise it instead of suggesting another port.
+- With `--onvif`, a camera's ONVIF id, serial number and MAC address stay the same across
+  restarts, made from the computer, the ONVIF port and the path. Before, they were new each time,
+  so UniFi Protect and Home Assistant added the camera again after every restart.
 
 ## [0.0.1] - 2026-12-17
 

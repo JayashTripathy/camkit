@@ -107,13 +107,14 @@ pub async fn start(mut configs: Vec<Config>) -> io::Result<Started> {
     let mut listeners = Vec::with_capacity(configs.len());
     for config in &mut configs {
         let http = TcpListener::bind((config.bind_host, config.onvif_port)).await.map_err(|e| {
-            io::Error::new(
-                e.kind(),
-                format!(
-                    "cannot run the ONVIF service on port {}: {e}; try --onvif-port",
-                    config.onvif_port
-                ),
-            )
+            let port = config.onvif_port;
+            let message = match crate::problem::is_out_of_files(&e) {
+                true => format!("cannot run the ONVIF service on port {port}: {e}"),
+                false => {
+                    format!("cannot run the ONVIF service on port {port}: {e}; try --onvif-port")
+                }
+            };
+            io::Error::new(e.kind(), message)
         })?;
         // The bound port, which differs from the asked-for one when that was 0. Service URLs must
         // carry the real one, so it goes back into the config the responders share.
@@ -239,6 +240,35 @@ pub fn uuid() -> String {
     )
 }
 
+/// The id of a fake camera: the same every time for the same `seed`, so that a VMS knows the
+/// camera again after camkit restarts. UniFi Protect and Home Assistant key on it, and on the MAC
+/// made from it. A name-based UUID (version 5, variant 1).
+pub fn device_uuid(seed: &str) -> String {
+    let hash = sha1::sha1(format!("camkit device {seed}").as_bytes());
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&hash[..16]);
+    bytes[6] = bytes[6] & 0x0f | 0x50;
+    bytes[8] = bytes[8] & 0x3f | 0x80;
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &hex[0..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..])
+}
+
+/// Something that tells this computer from others, so that cameras on two computers with the same
+/// path and port are still different devices. Empty if nothing can be found.
+pub fn machine() -> String {
+    let read = |path| std::fs::read_to_string(path).ok();
+    let command = || {
+        let output = std::process::Command::new("hostname").output().ok()?;
+        output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    [read("/etc/machine-id"), command(), read("/etc/hostname")]
+        .into_iter()
+        .flatten()
+        .map(|text| text.trim().to_string())
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
+}
+
 /// The current UTC time as (year, month, day, hour, minute, second), for GetSystemDateAndTime.
 pub fn now_utc() -> (i64, u32, u32, u32, u32, u32) {
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
@@ -277,5 +307,16 @@ mod tests {
         let parts: Vec<&str> = id.split('-').collect();
         assert_eq!(parts.iter().map(|p| p.len()).collect::<Vec<_>>(), [8, 4, 4, 4, 12]);
         assert!(id.as_bytes()[14] == b'4');
+    }
+
+    #[test]
+    fn device_ids_stay_the_same() {
+        let id = device_uuid("host|8000|/live");
+        assert_eq!(id, device_uuid("host|8000|/live"));
+        assert_ne!(id, device_uuid("host|8001|/live"));
+        let parts: Vec<&str> = id.split('-').collect();
+        assert_eq!(parts.iter().map(|p| p.len()).collect::<Vec<_>>(), [8, 4, 4, 4, 12]);
+        assert_eq!(id.as_bytes()[14], b'5');
+        assert!(matches!(id.as_bytes()[19], b'8' | b'9' | b'a' | b'b'));
     }
 }

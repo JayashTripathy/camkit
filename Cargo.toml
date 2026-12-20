@@ -1,6 +1,6 @@
 [package]
 name = "camkit"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2021"
 rust-version = "1.88"
 description = "A fake RTSP camera in one command: serve an MP4 file as a camera, with ONVIF discovery, and check, watch and record real ones"
@@ -15,9 +15,14 @@ name = "camkit"
 path = "src/main.rs"
 
 [dependencies]
-lexopt = "0.3"
+clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions", "color", "wrap_help"] }
+clap_complete = "4.5"
 md5 = "0.8"
 tokio = { version = "1.49", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+# Already built for tokio; used only to raise the limit on open files.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 futures = "0.3"

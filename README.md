@@ -1,8 +1,8 @@
 # camkit
 
 A fake RTSP camera in one command. `camkit serve` turns an MP4 file into a camera that players,
-recorders and video systems can connect to, log in to and discover over ONVIF. A single program of
-about 1 MB, with no ffmpeg or GStreamer.
+recorders and video systems can connect to, log in to and discover over ONVIF. A single, super
+small program, with no ffmpeg or GStreamer.
 
 It also has the tools to find, check, watch and record real cameras.
 
@@ -63,6 +63,40 @@ login, if any, is the same for ONVIF and for the stream.
   them all: each answers for itself, the way separate real cameras would.
 - `--advertise <IP>` sets the address to put in ONVIF replies, for the rare host where it cannot be
   worked out, such as behind Docker's network.
+- A camera keeps its ONVIF id, serial number and MAC address across restarts, so a recorder such as
+  UniFi Protect or Home Assistant knows it again instead of adding a new one. They are made from this
+  computer, the ONVIF port and the path. Where those change, as in a new container each time, give
+  `--id <TEXT>` and they are made from that instead.
+- `--name <NAME>` sets the name a recorder shows [default: the file's name].
+
+## Breaking the camera on purpose
+
+Players and recorders must survive cameras that freeze, reboot or turn them away. `--fault` makes
+the fake camera do that on a schedule, so a test can check that they recover:
+
+```sh
+camkit serve video.mp4 --loop --fault freeze@30:10    # no video from 30 s to 40 s
+camkit serve video.mp4 --loop --streams 32 --fault live7=reboot@60:20   # one camera of 32
+camkit serve video.mp4 --loop --fault reboot@60:10/300   # and again every 5 minutes, all night
+```
+
+It is `KIND@START[:SECONDS][/EVERY]`, in seconds after serving starts, and can be given many
+times. `/EVERY` repeats the fault that long after each start, until camkit stops; it must be longer
+than `SECONDS`. `PATH=` in front is for one camera of `--streams`. Without `SECONDS` the fault lasts
+until camkit stops.
+
+| Kind | What players see |
+|---|---|
+| `freeze` | No video, but the connection stays and requests are answered. Afterwards the video goes on from now, at a keyframe |
+| `reboot` | Dropped, and new connections refused until it is over. For one camera of several, which share a port, new connections to it are closed instead |
+| `busy` | New players get `503 Service Unavailable`; those watching go on |
+| `auth` | Every login is wrong, as after its password changed |
+| `jump` | New SSRC, sequence numbers and timestamps, at once, as after the encoder restarted |
+
+With `--json`, each fault prints `"event":"fault"` with `fault`, `path` (empty for every camera),
+`state` (`started` or `ended`), `seconds` and `every`, each time, so a test knows when to expect it. Faults on the
+network itself, such as loss, delay and jitter, are better made with `tc netem` or Toxiproxy in
+front of camkit.
 
 ## Commands
 
@@ -74,8 +108,21 @@ login, if any, is the same for ONVIF and for the stream.
 | `camkit info <URL>` | Shows codec, size, frame rate, bitrate, keyframes and sound |
 | `camkit watch <URL>` | Measures how stable a stream is, every second, reconnecting when it breaks |
 | `camkit record <URL> <FILE>` | Saves a stream to an MP4 file, without encoding it again |
+| `camkit completions <SHELL>` | Prints a script that completes commands and options as you type |
 
 `camkit <COMMAND> --help` shows all options.
+
+### Tab completion
+
+To complete commands and options with Tab, load the script for your shell once:
+
+```sh
+echo 'source <(camkit completions bash)' >> ~/.bashrc
+echo 'source <(camkit completions zsh)' >> ~/.zshrc   # after compinit
+camkit completions fish > ~/.config/fish/completions/camkit.fish
+```
+
+`powershell` and `elvish` work too.
 
 ## What people use it for
 
@@ -86,6 +133,8 @@ With a fake camera:
 - **Load-test with many cameras.** `camkit serve video.mp4 --loop --streams 100` is a hundred
   cameras in one lean process, so you can find out how many a player or recorder survives without
   buying the hardware.
+- **Test how players recover.** `--fault reboot@60:20` makes the camera drop everyone and refuse
+  connections for 20 s, and `freeze`, `busy`, `auth` and `jump` break it in other ways real ones do.
 - **Use it in automated tests.** `camkit serve video.mp4 --port 0 --json` picks a free port and
   prints the URL on its first line, so a test can start a camera, read the URL and connect to it.
 

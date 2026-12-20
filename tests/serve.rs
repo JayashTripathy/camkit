@@ -99,7 +99,7 @@ async fn every_frame_arrives_unchanged_and_on_time() {
         ("h265.mp4", [0, 17, 39]),
         ("fragmented.mp4", [0, 20, 40]),
     ] {
-        let server = Server::start(clip, &[]);
+        let server = Server::start(clip, &["--once"]);
         let frames = watch(&server.url, usize::MAX).await;
         assert_eq!(frames.len(), 50, "{clip}");
 
@@ -202,4 +202,155 @@ fn bad_files_are_explained() {
         error(&damaged);
     }
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// The address in a URL, for connecting by hand.
+fn address(url: &str) -> String {
+    url["rtsp://".len()..].split('/').next().unwrap().to_string()
+}
+
+/// Plays over TCP by hand, and returns the SSRC and sequence number of each video packet that
+/// arrives within `time`, with when it arrived.
+fn packets(url: &str, time: Duration) -> Vec<(u32, u16, Instant)> {
+    let mut socket = TcpStream::connect(address(url)).unwrap();
+    socket.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
+    let requests = format!(
+        "SETUP {url}/trackID=1 RTSP/1.0\r\nCSeq: 1\r\nTransport: RTP/AVP/TCP;interleaved=0-1\r\n\r\n"
+    );
+    socket.write_all(requests.as_bytes()).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    socket.write_all(format!("PLAY {url} RTSP/1.0\r\nCSeq: 2\r\n\r\n").as_bytes()).unwrap();
+    let (start, mut data, mut found) = (Instant::now(), Vec::new(), Vec::new());
+    while start.elapsed() < time {
+        let mut buffer = [0; 65536];
+        match socket.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => data.extend(&buffer[..n]),
+            Err(_) => {}
+        }
+        // Take out whole packets; skip the replies to the requests.
+        loop {
+            match data.iter().position(|b| *b == b'$') {
+                Some(at) if data.len() >= at + 4 => {
+                    let size = usize::from(u16::from_be_bytes([data[at + 2], data[at + 3]]));
+                    if data.len() < at + 4 + size {
+                        break;
+                    }
+                    let packet = &data[at + 4..at + 4 + size];
+                    if data[at + 1] == 0 {
+                        let ssrc = u32::from_be_bytes(packet[8..12].try_into().unwrap());
+                        let sequence = u16::from_be_bytes([packet[2], packet[3]]);
+                        found.push((ssrc, sequence, Instant::now()));
+                    }
+                    data.drain(..at + 4 + size);
+                }
+                _ => break,
+            }
+        }
+    }
+    found
+}
+
+#[tokio::test]
+async fn frozen_cameras_send_nothing_then_go_on_live() {
+    let server = Server::start("h264.mp4", &["--loop", "--fault", "freeze@1:1.5"]);
+    let frames = watch(&server.url, 60).await;
+    let gaps: Vec<_> = frames.windows(2).map(|pair| pair[1].at - pair[0].at).collect();
+    let longest = gaps.iter().enumerate().max_by_key(|(_, gap)| **gap).unwrap();
+    assert!(*longest.1 > Duration::from_millis(1200), "no freeze: {:?}", longest.1);
+    // What comes first after it starts the picture again, and skips what was missed, back to
+    // the last keyframe: well over one frame (3600) later.
+    let after = &frames[longest.0 + 1];
+    assert!(after.is_keyframe);
+    assert!(after.time - frames[longest.0].time > 36_000);
+}
+
+#[test]
+fn rebooted_cameras_drop_players_and_refuse_connections() {
+    let server = Server::start("h264.mp4", &["--loop", "--fault", "reboot@1:1.5"]);
+    let start = Instant::now();
+    let found = packets(&server.url, Duration::from_secs(3));
+    let last = found.last().unwrap().2 - start;
+    assert!((0.8..1.4).contains(&last.as_secs_f32()), "dropped at {last:?}");
+    // Refused now, until it is up again. Players and the port go at the same moment, but in their
+    // own tasks, so wait for both.
+    std::thread::sleep(Duration::from_millis(200));
+    let refused = TcpStream::connect(address(&server.url));
+    assert!(refused.is_err(), "connected during the reboot");
+    std::thread::sleep((start + Duration::from_secs(3)).saturating_duration_since(Instant::now()));
+    let reply = server.ask(&format!("DESCRIBE {} RTSP/1.0\r\nCSeq: 1\r\n\r\n", server.url));
+    assert!(reply.starts_with("RTSP/1.0 200"), "{reply}");
+}
+
+#[test]
+fn busy_cameras_and_failing_logins_turn_players_away() {
+    let server = Server::start("h264.mp4", &["--fault", "busy@0:1", "--fault", "auth@1:1"]);
+    let describe = || {
+        let reply = server.ask(&format!("DESCRIBE {} RTSP/1.0\r\nCSeq: 1\r\n\r\n", server.url));
+        reply.split(' ').nth(1).unwrap().to_string()
+    };
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(describe(), "503");
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(describe(), "401");
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(describe(), "200");
+}
+
+#[test]
+fn jumps_change_the_ssrc_and_sequence() {
+    let server = Server::start("h264.mp4", &["--loop", "--fault", "jump@1"]);
+    let found = packets(&server.url, Duration::from_secs(2));
+    let changes: Vec<_> = found.windows(2).filter(|pair| pair[0].0 != pair[1].0).collect();
+    assert_eq!(changes.len(), 1, "one jump");
+    let (before, after) = (changes[0][0], changes[0][1]);
+    assert_ne!(after.1, before.1.wrapping_add(1));
+}
+
+#[test]
+fn faults_say_when_they_start_and_end() {
+    let output = Command::new(env!("CARGO_BIN_EXE_camkit"))
+        .args(["serve", &file("h264.mp4"), "--port", "0", "--json", "--time", "1.5"])
+        .args(["--fault", "live=freeze@0.2:0.5"])
+        .output()
+        .unwrap();
+    let lines: Vec<serde_json::Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .filter(|line: &serde_json::Value| line["event"] == "fault")
+        .collect();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0]["fault"], "freeze");
+    assert_eq!(lines[0]["state"], "started");
+    assert_eq!(lines[0]["path"], "/live");
+    assert_eq!(lines[0]["seconds"], 0.5);
+    assert_eq!(lines[1]["state"], "ended");
+
+    let wrong = Command::new(env!("CARGO_BIN_EXE_camkit"))
+        .args(["serve", &file("h264.mp4"), "--fault", "cam9=freeze@1"])
+        .output()
+        .unwrap();
+    assert_eq!(wrong.status.code(), Some(2));
+}
+
+#[test]
+fn repeated_reboots_come_back_each_time() {
+    let server = Server::start("h264.mp4", &["--fault", "reboot@0.5:0.5/1.5"]);
+    let start = Instant::now();
+    let is_up = |seconds: f64| {
+        let at = start + Duration::from_secs_f64(seconds);
+        std::thread::sleep(at.saturating_duration_since(Instant::now()));
+        TcpStream::connect(address(&server.url)).is_ok()
+    };
+    // Down from 0.5 to 1, 2 to 2.5, 3.5 to 4…
+    assert_eq!([0.75, 1.25, 2.25, 2.75, 3.75].map(is_up), [false, true, false, true, false]);
+
+    let output = Command::new(env!("CARGO_BIN_EXE_camkit"))
+        .args(["serve", &file("h264.mp4"), "--port", "0", "--json", "--time", "2.9"])
+        .args(["--fault", "jump@0.2/1"])
+        .output()
+        .unwrap();
+    let jumps = String::from_utf8(output.stdout).unwrap().matches("\"event\":\"fault\"").count();
+    assert_eq!(jumps, 3, "at 0.2, 1.2 and 2.2 s");
 }

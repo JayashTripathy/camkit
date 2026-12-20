@@ -2,6 +2,18 @@
 
 use crate::json::{object, Json};
 use std::fmt;
+use std::io;
+
+/// How the system says that a process has all the open files it may have.
+const OUT_OF_FILES: &str = "Too many open files";
+
+/// Whether this process may open no more files or sockets.
+pub fn is_out_of_files(error: &io::Error) -> bool {
+    #[cfg(unix)]
+    return error.raw_os_error() == Some(libc::EMFILE);
+    #[cfg(not(unix))]
+    return error.to_string().contains(OUT_OF_FILES);
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Problem {
@@ -98,6 +110,10 @@ impl Problem {
                  (also called I-frame interval or GOP) in the camera."
             }
             Problem::FormatChanged => "Record again to get the new format.",
+            Problem::CannotListen(why) if why.contains(OUT_OF_FILES) => {
+                "Each camera needs a few open files. Allow more with `ulimit -n 10240` in the same \
+                 shell, or serve fewer --streams."
+            }
             Problem::CannotListen(_) => "Choose another port with --port.",
             _ => return None,
         })

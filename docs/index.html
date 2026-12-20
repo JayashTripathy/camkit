@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>camkit — a fake RTSP camera in one command</title>
-  <meta name="description" content="Turn any H.264 or H.265 MP4 into a fake RTSP camera that players, recorders and VMS can connect to and discover over ONVIF. One ~1 MB binary, no ffmpeg, no GStreamer.">
+  <meta name="description" content="Turn any H.264 or H.265 MP4 into a fake RTSP camera that players, recorders and VMS can connect to and discover over ONVIF. One super small binary, no ffmpeg, no GStreamer.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -27,15 +27,15 @@
   <div class="hero">
     <div class="container">
       <div class="badge">one binary · no ffmpeg · no gstreamer</div>
-      <h1>100 fake cameras.<br>One command.</h1>
+      <h1>1000+ ONVIF cameras.<br>One command.</h1>
       <p class="lede">
         Turn an MP4 into a camera your player, recorder or VMS can connect to, log in to and
-        discover over ONVIF. A single ~1&nbsp;MB binary that copies packets instead of
+        discover over ONVIF. A single, super small binary that copies packets instead of
         re-encoding them, so you can run many on one machine.
       </p>
       <div class="install-box" onclick="copyCmd(this)">
         <span class="copied">copied to clipboard</span>
-        <span class="prompt">$</span> cargo install --git https://github.com/JayashTripathy/camkit
+        <span class="prompt">$</span> cargo install camkit
         <span class="copy-ic">⧉ copy</span>
       </div>
     </div>
@@ -50,11 +50,13 @@
         <div class="terminal-title">camkit serve</div>
       </div>
       <div class="terminal-body">
-<pre id="hero-terminal"><span class="line" data-type><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-flag">--testsrc</span> <span class="sh-flag">--streams=</span><span class="sh-arg">100</span></span>
-<span class="line">testsrc 640x480@25: H264, 3.0 s, 25.00 fps</span>
-<span class="line">100 streams: <span class="c">rtsp://127.0.0.1:8554/live1</span> … <span class="c">rtsp://127.0.0.1:8554/live100</span></span></pre>
+<pre id="hero-terminal"><span class="line" data-type><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--streams=</span><span class="sh-arg">1000</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span></span>
+<span class="line">demo.mp4: H264, 30.0 s, 25.00 fps</span>
+<span class="line"><span class="y">Anyone on your network can watch without a login, at this computer's address.</span></span>
+<span class="line">1000 streams: <span class="c">rtsp://127.0.0.1:8554/live1</span> … <span class="c">rtsp://127.0.0.1:8554/live1000</span></span>
+<span class="line"><span class="w">ONVIF:</span> 1000 cameras <span class="g">discoverable on your network</span>; device services on ports 8000–8999 at <span class="c">127.0.0.1</span></span></pre>
         <div class="cam-wall" id="cam-wall" aria-hidden="true"></div>
-        <div class="cam-status"><span class="g">▶</span> <span class="w"><span id="cam-count">100</span> fake cameras</span> · 1 process · 1 port<br>Add <span class="sh-flag">--host 0.0.0.0 --onvif</span> and every one is ONVIF-discoverable on your network</div>
+        <div class="cam-status"><span class="g">▶</span> <span class="w"><span id="cam-count">1000</span> ONVIF cameras</span> · 1 process · every stream on 1 RTSP port<br>A network scan finds each one, and a recorder adds it like a real camera, with its own name and id</div>
       </div>
     </div>
 
@@ -96,7 +98,7 @@
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 
 <span class="g">0.5%</span> of a core <span class="d">·</span> <span class="g">4 MB</span> RSS
-<span class="d">one ~1 MB binary,</span>
+<span class="d">one tiny binary,</span>
 <span class="d">nothing else resident</span></pre>
             </div>
           </div>
@@ -123,7 +125,7 @@
       <div class="cmd-grid">
         <div class="cmd-card">
           <div class="cmd-name"><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span></div>
-          <div class="cmd-desc">Be a camera. Serves an MP4 as an RTSP stream over TCP or UDP, to any number of players, with an optional login.</div>
+          <div class="cmd-desc">Be a camera. Serves an MP4 as an RTSP stream over TCP or UDP, to any number of players, with an optional login, and fails on cue to test recovery.</div>
           <pre class="cmd-example"><span class="d">$ </span><span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span></pre>
         </div>
@@ -166,8 +168,9 @@
       </div>
 
       <p style="text-align: center; margin-top: 28px; font-size: 14px; color: var(--dim);">
-        <code>serve --onvif</code> answers ONVIF so a VMS finds and adds the camera on its own.
-        <a href="developers.html">For developers →</a>
+        <code>serve --onvif</code> answers ONVIF so a VMS finds and adds the camera on its own, and
+        knows it again after a restart. <code>--fault reboot@60:10/300</code> makes it reboot, freeze or
+        turn players away on a schedule. <a href="developers.html">For developers →</a>
       </p>
     </section>
 
@@ -209,7 +212,7 @@
         <div class="terminal" style="max-width: 580px; margin: 0 auto; text-align: left;">
           <div class="terminal-bar"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
           <div class="terminal-body" style="min-height: auto; font-size: 13px; line-height: 1.95;">
-<pre><span class="d">$</span> <span class="cmd">cargo install --git https://github.com/JayashTripathy/camkit</span>
+<pre><span class="d">$</span> <span class="cmd">cargo install camkit</span>
 <span class="d">$</span> <span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 <span class="g">ONVIF: discoverable on your network</span></pre>
@@ -233,27 +236,31 @@
 
   <script>
     function copyCmd(el) {
-      navigator.clipboard.writeText('cargo install --git https://github.com/JayashTripathy/camkit');
+      navigator.clipboard.writeText('cargo install camkit');
       let copied = el.querySelector('.copied');
       if (copied) { copied.classList.add('show'); setTimeout(() => copied.classList.remove('show'), 1500); }
     }
 
-    // Hero terminal: type the command, print its real output, then spawn the 100 cameras.
+    // Hero terminal: type the command, print its real output, then spawn the 1000 cameras. The wall
+    // has room for 100: the first 99, and one tile for the rest.
     // The page holds the finished state, so without motion it simply stays as it is.
     (function() {
       const term = document.getElementById('hero-terminal');
       const wall = document.getElementById('cam-wall');
       const count = document.getElementById('cam-count');
-      const TOTAL = 100;
+      const TOTAL = 1000, TILES = 100;
 
       const cams = [];
-      for (let i = 1; i <= TOTAL; i++) {
+      for (let i = 1; i <= TILES; i++) {
         const cam = document.createElement('div');
         cam.className = 'cam';
-        cam.title = 'rtsp://127.0.0.1:8554/live' + i;
+        const isRest = i === TILES;
+        cam.title = isRest
+          ? 'rtsp://127.0.0.1:8554/live' + i + ' … rtsp://127.0.0.1:8554/live' + TOTAL
+          : 'rtsp://127.0.0.1:8554/live' + i;
         cam.style.setProperty('--at', (-Math.random() * 3).toFixed(2) + 's');  // no two sweeps in step
         const name = document.createElement('span');
-        name.textContent = i;
+        name.textContent = isRest ? '+' + (TOTAL - TILES + 1) : i;
         cam.appendChild(name);
         wall.appendChild(cam);
         cams.push(cam);
@@ -286,15 +293,16 @@
         await sleep(350);
         for (const line of lines.slice(1)) { line.classList.remove('off'); await sleep(260); }
 
-        // The first few come up one by one, then they pour in.
-        const start = performance.now(), LENGTH = 2600;
+        // The first few come up one by one, then they pour in. The count never shows fewer than
+        // the tiles, and reaches the total with the last one.
+        const start = performance.now(), LENGTH = 3000;
         let up = 0;
         (function spawn(now) {
           const t = Math.min(1, Math.max(0, now - start) / LENGTH);
-          const want = Math.round(TOTAL * t * t);
+          const want = Math.round(TILES * t ** 1.5);
           while (up < want) { cams[up].classList.remove('off'); cams[up].classList.add('spawn'); up++; }
-          count.textContent = up;
-          if (up < TOTAL) requestAnimationFrame(spawn);
+          count.textContent = up === TILES ? TOTAL : Math.max(up, Math.round(TOTAL * t ** 3));
+          if (t < 1) requestAnimationFrame(spawn);
         })(start);
       }
       const observer = new IntersectionObserver(entries => {
