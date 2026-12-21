@@ -191,6 +191,9 @@ pub async fn serve(listener: TcpListener, streams: Arc<Streams>) -> io::Result<(
     tokio::spawn(async move { announcing.announce_faults().await });
     let at = listener.local_addr()?;
     let mut listener = Some(listener);
+    // Out of open files, the accept call fails for every incoming connection, which would flood the
+    // log with the same line. Say it once, with how to fix it, and stay quiet until one is accepted.
+    let mut out_of_files = false;
     loop {
         // A reboot of every camera closes the port, so that connecting is refused as with a real
         // one. A reboot of one of several, which share the port, is done per connection instead.
@@ -219,13 +222,28 @@ pub async fn serve(listener: TcpListener, streams: Arc<Streams>) -> io::Result<(
         };
         let (socket, address) = match accepted {
             Ok(accepted) => accepted,
+            Err(e) if crate::problem::is_out_of_files(&e) => {
+                // Each camera and player takes a few open files; some may close soon. Point at the
+                // fix, but only the first time, so a run short on files does not bury its own logs.
+                if !out_of_files {
+                    out_of_files = true;
+                    eprintln!(
+                        "cannot accept a connection: {e}. Each camera and player needs a few open \
+                         files; allow more with `ulimit -n 10240` in the same shell, or serve \
+                         fewer --streams."
+                    );
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                continue;
+            }
             Err(e) => {
-                // Usually too many open files; some may close soon.
                 eprintln!("cannot accept a connection: {e}");
                 tokio::time::sleep(Duration::from_millis(200)).await;
                 continue;
             }
         };
+        // Accepting again means files are free; let a later shortage warn afresh.
+        out_of_files = false;
         let streams = Arc::clone(&streams);
         tokio::spawn(async move {
             match talk(socket, address, &streams).await {
