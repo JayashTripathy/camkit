@@ -55,6 +55,7 @@ struct Options {
     onvif_port: Option<u16>,
     advertise: Option<IpAddr>,
     testsrc: Option<String>,
+    fps: Option<f64>,
     streams: Option<usize>,
     name: Option<String>,
     id: Option<String>,
@@ -244,7 +245,7 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
     // labelled with its path, so streams can be told apart; those share nothing.
     let shared = match feed {
         Feed::File(file) => {
-            let video = serve::mp4::open(file)
+            let video = serve::source::open(file, options.fps.unwrap_or(25.0))
                 .map_err(|e| Problem::File(format!("{}: {e}", file.display())))?;
             if video.is_cut_off {
                 eprintln!(

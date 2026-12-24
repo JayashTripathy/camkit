@@ -8,12 +8,21 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+/// How the NAL units of a stored frame are delimited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Framing {
+    /// Each unit is preceded by a big-endian length of this many bytes (MP4, MOV, Matroska).
+    Avcc(usize),
+    /// Units are separated by Annex B start codes (a raw `.h264` or `.h265` stream).
+    AnnexB,
+}
+
 pub struct Video {
     pub codec: Codec,
     /// VPS (H.265 only), SPS and PPS units: what a decoder needs before the first frame.
     pub parameters: Vec<Vec<u8>>,
-    /// Bytes in the length before each NAL unit of a frame.
-    pub length_size: usize,
+    /// How the NAL units of a frame are delimited in the file.
+    pub framing: Framing,
     /// Clock ticks per second, for all the times below.
     pub timescale: u32,
     /// In the order they are stored and decoded. The first is a keyframe at time 0.
@@ -168,7 +177,7 @@ fn finish(mut track: Track, length: u64) -> Result<Video> {
     Ok(Video {
         codec: track.codec,
         parameters: track.parameters,
-        length_size: track.length_size,
+        framing: Framing::Avcc(track.length_size),
         timescale: track.timescale,
         frames,
         duration: dts,
@@ -228,39 +237,48 @@ fn read_codec(stsd: &[u8]) -> Result<(Codec, Vec<Vec<u8>>, usize)> {
     };
     // The codec details follow 78 bytes of size, resolution and so on.
     let inside = entry.get(78..).ok_or_else(damaged)?;
-    let mut parameters = Vec::new();
-    let length_size = match codec {
-        Codec::H264 => {
-            let mut avcc = Fields(child(inside, b"avcC")?);
-            avcc.take(4)?;
-            let length_size = avcc.u8()? & 3;
-            for mask in [0x1f, 0xff] {
-                for _ in 0..avcc.u8()? & mask {
-                    let size = avcc.u16()?;
-                    parameters.push(avcc.take(size.into())?.to_vec());
-                }
-            }
-            length_size
-        }
-        _ => {
-            let mut hvcc = Fields(child(inside, b"hvcC")?);
-            hvcc.take(21)?;
-            let length_size = hvcc.u8()? & 3;
-            for _ in 0..hvcc.u8()? {
-                let kind = hvcc.u8()? & 0x3f;
-                for _ in 0..hvcc.u16()? {
-                    let size = hvcc.u16()?;
-                    let unit = hvcc.take(size.into())?;
-                    if matches!(kind, 32..=34) {
-                        parameters.push(unit.to_vec());
-                    }
-                }
-            }
-            length_size
-        }
+    let (parameters, length_size) = match codec {
+        Codec::H264 => parse_avcc(child(inside, b"avcC")?)?,
+        _ => parse_hvcc(child(inside, b"hvcC")?)?,
     };
+    Ok((codec, parameters, length_size))
+}
+
+/// Reads the SPS/PPS and NAL length size from an H.264 `avcC` record (an AVCDecoderConfiguration-
+/// Record), as found in an MP4 `avcC` box or a Matroska track's `CodecPrivate`.
+pub(super) fn parse_avcc(body: &[u8]) -> Result<(Vec<Vec<u8>>, usize)> {
+    let mut avcc = Fields(body);
+    avcc.take(4)?;
+    let length_size = avcc.u8()? & 3;
+    let mut parameters = Vec::new();
+    for mask in [0x1f, 0xff] {
+        for _ in 0..avcc.u8()? & mask {
+            let size = avcc.u16()?;
+            parameters.push(avcc.take(size.into())?.to_vec());
+        }
+    }
     parameters.retain(|unit| unit.len() > 3);
-    Ok((codec, parameters, usize::from(length_size) + 1))
+    Ok((parameters, usize::from(length_size) + 1))
+}
+
+/// The same for an H.265 `hvcC` record (an HEVCDecoderConfigurationRecord).
+pub(super) fn parse_hvcc(body: &[u8]) -> Result<(Vec<Vec<u8>>, usize)> {
+    let mut hvcc = Fields(body);
+    hvcc.take(21)?;
+    let length_size = hvcc.u8()? & 3;
+    let mut parameters = Vec::new();
+    for _ in 0..hvcc.u8()? {
+        let kind = hvcc.u8()? & 0x3f;
+        for _ in 0..hvcc.u16()? {
+            let size = hvcc.u16()?;
+            let unit = hvcc.take(size.into())?;
+            if matches!(kind, 32..=34) {
+                parameters.push(unit.to_vec());
+            }
+        }
+    }
+    parameters.retain(|unit| unit.len() > 3);
+    Ok((parameters, usize::from(length_size) + 1))
 }
 
 /// The index of an ordinary file. It is empty in a fragmented one.

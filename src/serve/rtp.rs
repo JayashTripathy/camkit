@@ -1,7 +1,7 @@
 //! Splits video frames into RTP packets (RFC 6184 for H.264, RFC 7798 for H.265), and describes
 //! the stream to players (SDP).
 
-use super::mp4::Video;
+use super::mp4::{Framing, Video};
 use crate::auth::base64;
 use crate::media::Codec;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -104,17 +104,10 @@ impl Packetizer {
 /// Splits a stored frame into NAL units, and puts the decoder's parameters into keyframes that
 /// lack them, so that a player can start at any keyframe.
 pub fn units<'a>(video: &'a Video, data: &'a [u8], is_keyframe: bool) -> Vec<&'a [u8]> {
-    let mut units = Vec::new();
-    let mut rest = data;
-    while let Some((length, after)) = rest.split_at_checked(video.length_size) {
-        let length = length.iter().fold(0, |n, b| n << 8 | usize::from(*b));
-        let (unit, after) = after.split_at(length.min(after.len()));
-        // Shorter than its own header is damage, or padding.
-        if unit.len() > 2 || video.codec == Codec::H264 && !unit.is_empty() {
-            units.push(unit);
-        }
-        rest = after;
-    }
+    let mut units = match video.framing {
+        Framing::Avcc(length_size) => avcc_units(data, length_size, video.codec),
+        Framing::AnnexB => annexb_units(data),
+    };
     let delimiter = match video.codec {
         Codec::H264 => 9,
         _ => 35,
@@ -175,6 +168,51 @@ pub fn sdp(video: &Video, end: Option<f64>) -> String {
     lines.iter().map(|line| format!("{line}\r\n")).collect()
 }
 
+/// Splits a frame whose NAL units each follow a big-endian length of `length_size` bytes.
+fn avcc_units(data: &[u8], length_size: usize, codec: Codec) -> Vec<&[u8]> {
+    let mut units = Vec::new();
+    let mut rest = data;
+    while let Some((length, after)) = rest.split_at_checked(length_size) {
+        let length = length.iter().fold(0, |n, b| n << 8 | usize::from(*b));
+        let (unit, after) = after.split_at(length.min(after.len()));
+        // Shorter than its own header is damage, or padding.
+        if unit.len() > 2 || codec == Codec::H264 && !unit.is_empty() {
+            units.push(unit);
+        }
+        rest = after;
+    }
+    units
+}
+
+/// Splits a frame whose NAL units are separated by Annex B start codes (`00 00 01`, or `00 00 00
+/// 01`: the extra leading zero is trimmed as a trailing zero of the unit before it).
+fn annexb_units(data: &[u8]) -> Vec<&[u8]> {
+    let mut starts = Vec::new();
+    let mut i = 0;
+    while i + 3 <= data.len() {
+        if data[i..i + 3] == [0, 0, 1] {
+            starts.push(i + 3);
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    let mut units = Vec::new();
+    for (k, &start) in starts.iter().enumerate() {
+        // Up to the next start code, or the end. A trailing stop bit means a valid unit never ends
+        // in zero, so trailing zeros are a 4-byte start code's leading zero, or padding.
+        let end = starts.get(k + 1).map_or(data.len(), |&next| next - 3);
+        let mut unit = &data[start..end];
+        while let [rest @ .., 0] = unit {
+            unit = rest;
+        }
+        if !unit.is_empty() {
+            units.push(unit);
+        }
+    }
+    units
+}
+
 pub fn range(end: Option<f64>) -> String {
     let end = end.map(|end| format!("{end:.3}")).unwrap_or_default();
     format!("npt=0.000-{end}")
@@ -188,7 +226,7 @@ mod tests {
         Video {
             codec,
             parameters: parameters.iter().map(|unit| unit.to_vec()).collect(),
-            length_size: 4,
+            framing: Framing::Avcc(4),
             timescale: 1000,
             frames: Vec::new(),
             duration: 0,

@@ -1,8 +1,11 @@
 //! The RTSP server: answers players, and sends each one the video at the speed it was made for.
 
 pub mod fault;
+mod mkv;
 pub mod mp4;
+mod raw;
 mod rtp;
+pub mod source;
 pub mod testsrc;
 
 use crate::auth::{self, random, Login};
@@ -843,7 +846,7 @@ mod tests {
             video: Arc::new(Video {
                 codec: Codec::H264,
                 parameters: Vec::new(),
-                length_size: 4,
+                framing: mp4::Framing::Avcc(4),
                 timescale: 10,
                 frames: vec![frame(0, true), frame(1, false), frame(2, true), frame(3, false)],
                 duration: 4,

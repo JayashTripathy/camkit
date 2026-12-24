@@ -16,9 +16,12 @@ camkit serve video.mp4 --loop --login admin:secret # wants a login, like a real 
 camkit serve video.mp4 --host 0.0.0.0              # for the whole network, not only this computer
 ```
 
-It sends the video as it is stored, over TCP or UDP, to any number of players. MP4 and MOV files
-work, ordinary or fragmented, with H.264 or H.265 video. With no file at hand, `--testsrc` serves
-the built-in test pattern shown above.
+It sends the video as it is stored, over TCP or UDP, to any number of players. The video must be
+H.264 or H.265, in any of these: an MP4 or MOV file, ordinary or fragmented; a Matroska or WebM
+file (`.mkv`, `.webm`); or a raw H.264 or H.265 elementary stream (`.h264`, `.h265`). The format is
+read from the file itself, so a misnamed one still works. A raw stream carries no timing of its
+own, so its frame rate comes from `--fps` (25 by default). With no file at hand, `--testsrc`
+serves the built-in test pattern shown above.
 
 Because it never encodes the video again, a stream costs very little. This is one 1280x720, 25 fps
 H.264 clip sent to one player:

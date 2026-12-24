@@ -43,9 +43,11 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Be a fake camera: serve an MP4 file as an RTSP stream
+    /// Be a fake camera: serve a video file as an RTSP stream
     ///
-    /// Serves an MP4 or MOV file with H.264 or H.265 video as an RTSP stream.
+    /// Serves a video file with H.264 or H.265 as an RTSP stream: MP4 or MOV, Matroska or WebM
+    /// (.mkv, .webm), or a raw H.264 or H.265 elementary stream (.h264, .h265). The format is
+    /// found from the file, not its extension. A raw stream carries no timing; set it with --fps.
     ///
     /// With --streams N, one process serves N cameras over one port, at paths /live1 … /liveN (from
     /// --path), sharing the file (or a per-stream labelled test pattern). With --onvif each is its
@@ -166,9 +168,16 @@ struct Client {
 
 #[derive(Args)]
 struct Serve {
-    /// The MP4 or MOV file to serve
+    /// The video file to serve: MP4, MOV, or a raw H.264 or H.265 stream
     #[arg(required_unless_present = "testsrc")]
     file: Option<OsString>,
+
+    /// Frame rate for a raw .h264 or .h265 stream [default: 25]
+    ///
+    /// Frame rate for a raw .h264 or .h265 elementary stream, which carries no timing of its own.
+    /// Ignored for MP4 and MOV files, which time themselves.
+    #[arg(long, value_name = "FPS", value_parser = positive)]
+    fps: Option<f64>,
 
     /// Serve a built-in colour-bar test pattern instead of a file
     ///
@@ -308,6 +317,7 @@ pub fn parse(arguments: Vec<OsString>, is_json: bool) -> Parsed {
     let command = match cli.command {
         Command::Serve(serve) => {
             options.values.extend(serve.file);
+            options.fps = serve.fps;
             options.testsrc = serve.testsrc;
             options.streams = serve.streams;
             // Cameras loop, as live ones do, unless --once; --loop stays for old command lines.
@@ -370,6 +380,14 @@ fn seconds(text: &str) -> Result<Duration, String> {
     match seconds > 0.0 && seconds < 4e9 {
         true => Ok(Duration::from_secs_f64(seconds)),
         false => Err("must be more than 0 seconds".into()),
+    }
+}
+
+fn positive(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(fps) if fps > 0.0 && fps < 1000.0 => Ok(fps),
+        Ok(_) => Err("must be between 0 and 1000".into()),
+        Err(_) => Err(format!("\"{text}\" is not a number")),
     }
 }
 
