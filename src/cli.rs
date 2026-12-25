@@ -255,13 +255,16 @@ struct Serve {
     ///
     /// Breaks the camera on a schedule, to test how players recover. Give it as
     /// KIND@START[:SECONDS][/EVERY], seconds after serving starts, as many times as needed.
-    /// /EVERY repeats it that long after each start. PATH=KIND@... is for one camera of
-    /// --streams. Without SECONDS it lasts until camkit stops. Kinds:
-    ///   freeze  no video, but the connection stays and requests are answered
-    ///   reboot  players are dropped, new connections refused
-    ///   busy    new players get 503 Service Unavailable
-    ///   auth    every login is wrong
-    ///   jump    new SSRC, sequence numbers and timestamps; give no SECONDS
+    /// /EVERY repeats it that long after each start. Without SECONDS it lasts until camkit stops.
+    /// In front, live7=, live1,live7= or live1-50= is for those cameras of --streams. Kinds:
+    ///   freeze    no video, but the connection stays and requests are answered
+    ///   vanish    as if its power were cut: silence, and connections left hanging
+    ///   reboot    players are dropped, new connections refused
+    ///   busy      new players get 503 Service Unavailable
+    ///   auth      every login is wrong
+    ///   loss:10%  that share of the video packets is lost
+    ///   jump      new SSRC, sequence numbers and timestamps; give no SECONDS
+    ///   clock:-30 timestamps step by that many seconds; give no SECONDS
     #[arg(long, value_name = "FAULT", value_parser = Fault::parse, verbatim_doc_comment)]
     fault: Vec<Fault>,
 

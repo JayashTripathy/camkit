@@ -11,12 +11,14 @@ mod sha1;
 mod soap;
 
 use crate::auth::{random, Login};
+use crate::serve::fault::{Kind, Schedule};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::time::{sleep_until, Instant};
 
 /// Building a Probe to scan with, and reading the ProbeMatch replies: the client side of discovery.
 pub use soap::{parse_matches, probe};
@@ -103,7 +105,9 @@ pub struct Started {
 
 /// Starts an ONVIF service for each camera, each on its own port, and one discovery responder that
 /// answers a scan for all of them. Fails only if a service port cannot be bound.
-pub async fn start(mut configs: Vec<Config>) -> io::Result<Started> {
+///
+/// Faults that take the camera off the network, or change its login, do so here too.
+pub async fn start(mut configs: Vec<Config>, faults: Arc<Schedule>) -> io::Result<Started> {
     let mut listeners = Vec::with_capacity(configs.len());
     for config in &mut configs {
         let http = TcpListener::bind((config.bind_host, config.onvif_port)).await.map_err(|e| {
@@ -127,7 +131,7 @@ pub async fn start(mut configs: Vec<Config>) -> io::Result<Started> {
     // camera still serving RTSP and its own ONVIF service, just not found by a scan.
     let discovery = match discovery::bind().await {
         Ok(sockets) => {
-            tokio::spawn(discovery::run(sockets, configs.clone()));
+            tokio::spawn(discovery::run(sockets, configs.clone(), Arc::clone(&faults)));
             true
         }
         Err(e) => {
@@ -136,12 +140,12 @@ pub async fn start(mut configs: Vec<Config>) -> io::Result<Started> {
         }
     };
     for (http, config) in listeners.into_iter().zip(configs) {
-        tokio::spawn(http_server(http, config));
+        tokio::spawn(http_server(http, config, Arc::clone(&faults)));
     }
     Ok(Started { ports, discovery })
 }
 
-async fn http_server(listener: TcpListener, config: Arc<Config>) {
+async fn http_server(listener: TcpListener, config: Arc<Config>, faults: Arc<Schedule>) {
     loop {
         let (socket, peer) = match listener.accept().await {
             Ok(accepted) => accepted,
@@ -150,21 +154,63 @@ async fn http_server(listener: TcpListener, config: Arc<Config>) {
                 continue;
             }
         };
-        let config = Arc::clone(&config);
+        let (config, faults) = (Arc::clone(&config), Arc::clone(&faults));
         tokio::spawn(async move {
-            let _ = serve_http(socket, peer, &config).await;
+            let _ = serve_http(socket, peer, &config, &faults).await;
         });
     }
 }
 
-async fn serve_http(socket: TcpStream, peer: SocketAddr, config: &Config) -> io::Result<()> {
+/// Whether the camera is off or gone, and so must not answer. If it is gone, only returns once it
+/// is back, when the connection is reset, or once the client gives up.
+async fn is_away(socket: &mut TcpStream, path: &str, faults: &Schedule) -> io::Result<bool> {
+    let now = Instant::now();
+    if faults.is_on(path, Kind::Reboot, now) {
+        return Ok(true);
+    }
+    let Some(until) = faults.until(path, Kind::Vanish, now) else {
+        return Ok(false);
+    };
+    // Reading on is how to notice that the client hung up. Otherwise each that does would leave a
+    // socket open until the camera is back, which may be never.
+    let mut unheard = [0; 1024];
+    let hung_up = async { while socket.read(&mut unheard).await.is_ok_and(|size| size > 0) {} };
+    let is_back = tokio::select! {
+        () = sleep_until(until) => true,
+        () = hung_up => false,
+    };
+    if is_back {
+        socket.set_zero_linger()?;
+    }
+    Ok(true)
+}
+
+async fn serve_http(
+    mut socket: TcpStream,
+    peer: SocketAddr,
+    config: &Config,
+    faults: &Schedule,
+) -> io::Result<()> {
+    if is_away(&mut socket, &config.path, faults).await? {
+        return Ok(());
+    }
     socket.set_nodelay(true).ok();
     let mut reader = BufReader::new(socket);
     let Some((path, request)) = read_http(&mut reader).await? else {
         return Ok(());
     };
+    // It may have gone away since the client connected.
+    if is_away(reader.get_mut(), &config.path, faults).await? {
+        return Ok(());
+    }
     let advertised = config.advertised(peer.ip());
-    let (status, body) = soap::dispatch(&path, &request, config, advertised);
+    // With a wrong login, a client may still ask for the time, as always.
+    let is_locked = faults.is_on(&config.path, Kind::Auth, Instant::now())
+        && soap::operation(&request).as_deref() != Some("GetSystemDateAndTime");
+    let (status, body) = match is_locked {
+        true => soap::not_authorized(),
+        false => soap::dispatch(&path, &request, config, advertised),
+    };
     // One line per call, so pointing a strict system (such as Milestone) at the camera shows the
     // exact sequence its driver asks for, and which ones were answered.
     let operation = soap::operation(&request).unwrap_or_else(|| "?".into());

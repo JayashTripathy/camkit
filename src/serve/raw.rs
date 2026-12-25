@@ -2,7 +2,7 @@
 //! with no container and so no timing. Frames are grouped into access units, and timed from a
 //! frame rate given on the command line, because the stream itself does not say.
 
-use super::mp4::{Framing, Frame, Video};
+use super::mp4::{Frame, Framing, Video};
 use crate::media::Codec;
 use std::path::Path;
 
@@ -177,8 +177,8 @@ mod tests {
         // SPS, PPS, an IDR picture, then two P pictures: three frames, the first a keyframe.
         let mut stream = Vec::new();
         for unit in [
-            nal(true, &[0x67]),  // SPS
-            nal(false, &[0x68]), // PPS
+            nal(true, &[0x67]),        // SPS
+            nal(false, &[0x68]),       // PPS
             nal(false, &[0x65, 0x80]), // IDR slice, first_mb_in_slice 0
             nal(false, &[0x41, 0x80]), // P slice, new picture
             nal(false, &[0x41, 0x80]), // P slice, new picture

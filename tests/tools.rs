@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const CAMKIT: &str = env!("CARGO_BIN_EXE_camkit");
 
@@ -347,4 +347,84 @@ fn onvif_checks_the_login() {
     let (status, fault) = camera.call("/onvif/media_service", &soap("GetStreamUri", "trt", MEDIA));
     assert!(status.contains("400"), "{status}");
     assert!(fault.contains("NotAuthorized"), "{fault}");
+}
+
+#[test]
+fn onvif_has_the_same_faults_as_the_stream() {
+    let faults = ["--fault", "auth@0:1", "--fault", "reboot@1:1", "--fault", "vanish@2:1"];
+    let camera = Onvif::start("h264.mp4", &faults);
+    let start = Instant::now();
+    let profiles = soap("GetProfiles", "trt", MEDIA);
+    // What comes back within 300 ms, if anything does.
+    let answer_at = |seconds: f64| {
+        let at = start + Duration::from_secs_f64(seconds);
+        std::thread::sleep(at.saturating_duration_since(Instant::now()));
+        let mut socket = TcpStream::connect(&camera.host_port).unwrap();
+        socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        let length = profiles.len();
+        let request = format!(
+            "POST /onvif/media_service HTTP/1.1\r\nContent-Length: {length}\r\n\r\n{profiles}"
+        );
+        let mut reply = [0; 64];
+        let result = socket.write_all(request.as_bytes()).and_then(|()| socket.read(&mut reply));
+        result.map(|size| String::from_utf8_lossy(&reply[..size]).into_owned())
+    };
+    // The password is wrong, but the time can still be read.
+    assert!(answer_at(0.4).unwrap().contains(" 400 "));
+    let clock = soap("GetSystemDateAndTime", "tds", DEVICE);
+    assert!(camera.call("/onvif/device_service", &clock).0.contains("200"));
+    // Rebooting: closed or reset, at once.
+    let closed = answer_at(1.4);
+    let is_silent = |e: &std::io::Error| {
+        matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut)
+    };
+    assert!(closed.as_ref().map_or_else(|e| !is_silent(e), String::is_empty), "{closed:?}");
+    // Vanished: silence.
+    let gone = answer_at(2.4);
+    assert!(gone.as_ref().is_err_and(is_silent), "{gone:?}");
+    assert!(answer_at(3.4).unwrap().contains(" 200 "));
+}
+
+#[test]
+fn vanished_onvif_lets_go_of_clients_that_hang_up() {
+    let camera = Onvif::start("h264.mp4", &["--fault", "vanish@0"]);
+    let mut socket = TcpStream::connect(&camera.host_port).unwrap();
+    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    socket.write_all(b"POST / HTTP/1.1\r\n\r\n").unwrap();
+    socket.shutdown(std::net::Shutdown::Write).unwrap();
+    // Closed from the other side too, without an answer, instead of kept for as long as it is gone.
+    assert_eq!(socket.read(&mut [0; 64]).unwrap(), 0);
+}
+
+#[test]
+fn onvif_faults_count_when_the_request_comes() {
+    let camera = Onvif::start("h264.mp4", &["--fault", "vanish@1:2"]);
+    let mut socket = TcpStream::connect(&camera.host_port).unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    let clock = soap("GetSystemDateAndTime", "tds", DEVICE);
+    let length = clock.len();
+    let request =
+        format!("POST /onvif/device_service HTTP/1.1\r\nContent-Length: {length}\r\n\r\n{clock}");
+    socket.write_all(request.as_bytes()).unwrap();
+    // Silence, and then a reset once it is back.
+    socket.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+    let quiet = socket.read(&mut [0; 64]).unwrap_err().kind();
+    assert!(matches!(quiet, std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut));
+    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let error = socket.read(&mut [0; 64]).unwrap_err().kind();
+    assert_eq!(error, std::io::ErrorKind::ConnectionReset);
+}
+
+#[test]
+fn faults_find_cameras_named_like_a_range() {
+    let serve = |options: &[&str]| {
+        let file = clip("h264.mp4");
+        let common = ["serve", &file, "--port", "0", "--time", "0.2"];
+        camkit(&[&common[..], options].concat()).0
+    };
+    assert_eq!(serve(&["--path", "cam1-2", "--fault", "cam1-2=freeze@30"]), 0);
+    assert_eq!(serve(&["--path", "s1-", "--streams", "3", "--fault", "s1-2=freeze@30"]), 0);
+    assert_eq!(serve(&["--streams", "3", "--fault", "live1-3=freeze@30"]), 0);
+    assert_eq!(serve(&["--streams", "3", "--fault", "live1-4=freeze@30"]), 2);
+    assert_eq!(serve(&["--streams", "3", "--fault", "live3-1=freeze@30"]), 2);
 }

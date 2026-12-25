@@ -11,6 +11,26 @@ or `Maintenance`. Keep entries concise and written for the person who uses
 `camkit`. The JSON output fields and the error codes in `Problem::code` are a
 contract for scripts: note any change to them here.
 
+## [Unreleased]
+
+## [0.0.3] - 2026-12-25
+
+### Added
+
+- `--fault vanish@START[:SECONDS]` makes a camera go silent as if its power or cable were cut:
+  connections stay open, nothing is answered, and they are reset once it is back.
+- `--fault loss:10%@…` loses that share of the video packets, over TCP and UDP.
+- `--fault clock:-30@…` steps the timestamps by that many seconds within the same stream.
+- A fault can be for several cameras: `live1,live7=freeze@30` or `live1-50=freeze@30`.
+- With `--json`, `"event":"fault"` lines have a new field, `amount`: the percent of `loss` or the
+  seconds of `clock`, else `null`. A fault for several cameras prints one line for each.
+
+### Changed
+
+- With `--onvif`, a camera that reboots or vanishes no longer answers ONVIF or scans, and `auth`
+  turns away ONVIF logins too. Before, ONVIF went on as if nothing had happened.
+- `Retry-After` during `busy` is the time until it is over, up to 60 s, instead of always 5.
+
 ## [0.0.2] - 2026-12-20
 
 ### Added

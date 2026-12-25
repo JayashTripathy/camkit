@@ -5,7 +5,7 @@
 //! parameters in the track's `CodecPrivate` — so the same readers and RTP code serve both. Other
 //! codecs a `.webm` may hold (VP8, VP9, AV1) have no RTP payload format here and are refused.
 
-use super::mp4::{parse_avcc, parse_hvcc, Framing, Frame, Video};
+use super::mp4::{parse_avcc, parse_hvcc, Frame, Framing, Video};
 use crate::media::Codec;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -105,7 +105,12 @@ fn read(file: &mut (impl Read + Seek), length: u64) -> Result<Video> {
 
 /// Turns block times into frame times. Decode times run at an even cadence in storage order, while
 /// each frame keeps its own presentation time, so B-frames play in the right order.
-fn finish(track: Track, mut blocks: Vec<Block>, timecode_scale: u64, is_cut_off: bool) -> Result<Video> {
+fn finish(
+    track: Track,
+    mut blocks: Vec<Block>,
+    timecode_scale: u64,
+    is_cut_off: bool,
+) -> Result<Video> {
     // Playback starts at a keyframe, so drop whatever comes before the first one.
     let first = blocks
         .iter()
@@ -175,7 +180,8 @@ fn read_tracks(reader: &mut Reader<impl Read + Seek>, end: u64) -> Result<Option
 }
 
 fn read_track_entry(reader: &mut Reader<impl Read + Seek>, end: u64) -> Result<Option<Track>> {
-    let (mut number, mut kind, mut codec_id, mut private, mut frame_ns) = (0, 0, Vec::new(), None, None);
+    let (mut number, mut kind, mut codec_id, mut private, mut frame_ns) =
+        (0, 0, Vec::new(), None, None);
     while reader.pos < end {
         let Some((id, child)) = reader.element(end)? else { break };
         match id {
@@ -321,7 +327,9 @@ impl<R: Read + Seek> Reader<R> {
         let relative = i64::from(i16::from_be_bytes([self.byte()?, self.byte()?]));
         let flags = self.byte()?;
         if flags & 0x06 != 0 {
-            return Err("this file laces several frames into one block, which is not supported".into());
+            return Err(
+                "this file laces several frames into one block, which is not supported".into()
+            );
         }
         if number != track {
             return Ok(None);
@@ -399,9 +407,8 @@ mod tests {
     }
 
     /// An H.264 track with one SPS and one PPS, lengths four bytes each.
-    const AVCC: &[u8] = &[
-        1, 0x42, 0, 0x1e, 0xff, 0xe1, 0, 4, 0x67, 0x42, 0, 0x1e, 1, 0, 4, 0x68, 0xce, 0x38, 0x80,
-    ];
+    const AVCC: &[u8] =
+        &[1, 0x42, 0, 0x1e, 0xff, 0xe1, 0, 4, 0x67, 0x42, 0, 0x1e, 1, 0, 4, 0x68, 0xce, 0x38, 0x80];
 
     fn file(codec_id: &[u8], private: Option<&[u8]>, cluster: &[u8]) -> Vec<u8> {
         let mut entry = element(TRACK_NUMBER, &[1]);

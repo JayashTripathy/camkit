@@ -57,7 +57,8 @@ pub struct Stream {
 pub struct Streams {
     pub list: Vec<Arc<Stream>>,
     pub is_json: bool,
-    pub faults: Schedule,
+    /// Shared with the ONVIF services, which have the same faults.
+    pub faults: Arc<Schedule>,
 }
 
 impl Streams {
@@ -93,13 +94,19 @@ impl Streams {
             sleep_until(at).await;
             after = Some(at);
             for (fault, is_start) in moments {
-                self.announce(fault, is_start);
+                match &fault.paths {
+                    None => self.announce(fault, "", is_start),
+                    Some(paths) => {
+                        paths.iter().for_each(|path| self.announce(fault, path, is_start));
+                    }
+                }
             }
         }
     }
 
-    fn announce(&self, fault: &fault::Fault, is_start: bool) {
-        let path = fault.path.as_deref().unwrap_or("");
+    /// `path` is empty for every camera.
+    fn announce(&self, fault: &fault::Fault, path: &str, is_start: bool) {
+        let amount = Some(fault.amount).filter(|amount| *amount != 0.0);
         let seconds = fault.length.map(|length| length.as_secs_f64());
         let every = fault.every.map(|every| every.as_secs_f64());
         if self.is_json {
@@ -112,6 +119,7 @@ impl Streams {
                     "path" => path,
                     "seconds" => seconds,
                     "every" => every,
+                    "amount" => amount,
                 }
             );
             return;
@@ -129,7 +137,12 @@ impl Streams {
         if let (true, Some(every)) = (is_start, every) {
             state += &format!(", again every {every} s");
         }
-        eprintln!("fault {} on {which}: {state}", fault.kind.name());
+        let what = match (fault.kind, amount) {
+            (Kind::Loss, Some(percent)) => format!("loss of {percent}%"),
+            (Kind::Clock, Some(seconds)) => format!("clock step of {seconds} s"),
+            (kind, _) => kind.name().to_string(),
+        };
+        eprintln!("fault {what} on {which}: {state}");
     }
 }
 
@@ -293,6 +306,7 @@ async fn talk(socket: TcpStream, address: SocketAddr, streams: &Streams) -> io::
         player: None,
         last_seen: Instant::now(),
         closes_at: None,
+        is_reset: false,
     };
     // Requests are read on the side, because stopping halfway through one would lose it.
     let reading = async {
@@ -318,6 +332,11 @@ async fn talk(socket: TcpStream, address: SocketAddr, streams: &Streams) -> io::
     if session.player.is_some() {
         let path = session.stream.map_or("", |s| s.path.as_str());
         streams.log("stopped", path, address, "stopped");
+    }
+    if session.is_reset {
+        // Dropping the half would close it properly first.
+        let _ = session.write.as_ref().set_zero_linger();
+        session.write.forget();
     }
     result
 }
@@ -417,6 +436,8 @@ struct Session<'a> {
     last_seen: Instant,
     /// Set when the video is over.
     closes_at: Option<Instant>,
+    /// The connection ends with a reset instead of properly.
+    is_reset: bool,
 }
 
 enum Delivery {
@@ -459,7 +480,11 @@ impl Session<'_> {
             if path.is_some_and(|path| faults.is_on(path, Kind::Reboot, Instant::now())) {
                 return Ok(());
             }
-            let reboot = path.and_then(|path| faults.next(path, Kind::Reboot, Instant::now()));
+            if let Some(until) = path.and_then(|p| faults.until(p, Kind::Vanish, Instant::now())) {
+                return self.vanish(&mut requests, until).await;
+            }
+            let next = |kind| path.and_then(|path| faults.next(path, kind, Instant::now()));
+            let off = [next(Kind::Reboot), next(Kind::Vanish)].into_iter().flatten().min();
             let due = self.closes_at.or_else(|| {
                 let player = self.player.as_ref()?;
                 let stream = self.stream?;
@@ -493,11 +518,11 @@ impl Session<'_> {
                     None => return Ok(()),
                 },
                 () = async {
-                    match reboot {
-                        Some(reboot) => sleep_until(reboot).await,
+                    match off {
+                        Some(off) => sleep_until(off).await,
                         None => pending().await,
                     }
-                } => return Ok(()),
+                } => continue,
                 from = async {
                     match reports {
                         Some(reports) => reports.recv_from(&mut report).await,
@@ -516,6 +541,21 @@ impl Session<'_> {
                 },
             }
         }
+    }
+
+    /// The camera is gone until `until`: hears nothing and says nothing, but the connection stays,
+    /// as when its power or cable is cut. Back, it knows nothing of the connection, and resets it.
+    async fn vanish(
+        &mut self,
+        requests: &mut mpsc::Receiver<io::Result<Request>>,
+        until: Instant,
+    ) -> io::Result<()> {
+        let is_open = tokio::select! {
+            () = sleep_until(until) => true,
+            () = async { while requests.recv().await.is_some() {} } => false,
+        };
+        self.is_reset = is_open;
+        Ok(())
     }
 
     async fn send(&mut self, data: &[u8]) -> io::Result<()> {
@@ -563,6 +603,14 @@ impl Session<'_> {
             // It is off: no answer, and the connection goes.
             return Ok(false);
         }
+        let has_vanished = match stream {
+            Some(_) => has_fault(Kind::Vanish),
+            None => faults.is_on_for_all(Kind::Vanish, now),
+        };
+        if has_vanished {
+            // No answer, and the connection stays.
+            return Ok(true);
+        }
         let session = format!("Session: {};timeout={SESSION_TIMEOUT}\r\n", self.id);
         let mut body = String::new();
         let mut player = None;
@@ -575,7 +623,11 @@ impl Session<'_> {
         let is_busy = has_fault(Kind::Busy) && self.player.is_none();
         let (status, headers) = match request.method.as_str() {
             "DESCRIBE" | "SETUP" | "PLAY" if is_busy => {
-                ("503 Service Unavailable", "Retry-After: 5\r\n".to_string())
+                // When it is over, but at least now and then if it never is.
+                let until = stream.and_then(|s| faults.until(&s.path, Kind::Busy, now));
+                let left = until.map_or(1.0, |until| (until - now).as_secs_f64().ceil());
+                let retry = left.clamp(1.0, 60.0);
+                ("503 Service Unavailable", format!("Retry-After: {retry}\r\n"))
             }
             // Real cameras tell anyone what they can do, too.
             method if !is_allowed && method != "OPTIONS" => {
@@ -746,6 +798,12 @@ impl Session<'_> {
             }
             player.next_report = now;
         }
+        let step = faults.amount_starting(&stream.path, Kind::Clock, player.last_sent, now);
+        if step != 0.0 {
+            // Its clock was set: timestamps step, but it is the same stream.
+            player.first_tick = player.first_tick.wrapping_add((step * 90_000.0) as i64 as u32);
+            player.next_report = now;
+        }
         player.last_sent = now;
         let elapsed = now - player.origin;
         let due = stream.to_duration(stream.time_of(player.next));
@@ -776,6 +834,9 @@ impl Session<'_> {
         let units = rtp::units(video, &data, frame.is_keyframe);
         let timestamp = self.timestamp(player, player.next);
         player.packetizer.frame(&mut out, &units, timestamp);
+        if let Some(percent) = faults.amount(&stream.path, Kind::Loss, now) {
+            out = rtp::lose(&out, player.delivery.channels().0, percent);
+        }
         self.deliver(&player.delivery, &out).await?;
 
         player.next.frame += 1;

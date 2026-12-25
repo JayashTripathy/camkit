@@ -210,8 +210,8 @@ fn address(url: &str) -> String {
 }
 
 /// Plays over TCP by hand, and returns the SSRC and sequence number of each video packet that
-/// arrives within `time`, with when it arrived.
-fn packets(url: &str, time: Duration) -> Vec<(u32, u16, Instant)> {
+/// arrives within `time`, with when it arrived, and its timestamp.
+fn packets(url: &str, time: Duration) -> Vec<(u32, u16, Instant, u32)> {
     let mut socket = TcpStream::connect(address(url)).unwrap();
     socket.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
     let requests = format!(
@@ -240,7 +240,8 @@ fn packets(url: &str, time: Duration) -> Vec<(u32, u16, Instant)> {
                     if data[at + 1] == 0 {
                         let ssrc = u32::from_be_bytes(packet[8..12].try_into().unwrap());
                         let sequence = u16::from_be_bytes([packet[2], packet[3]]);
-                        found.push((ssrc, sequence, Instant::now()));
+                        let timestamp = u32::from_be_bytes(packet[4..8].try_into().unwrap());
+                        found.push((ssrc, sequence, Instant::now(), timestamp));
                     }
                     data.drain(..at + 4 + size);
                 }
@@ -305,6 +306,95 @@ fn jumps_change_the_ssrc_and_sequence() {
     assert_eq!(changes.len(), 1, "one jump");
     let (before, after) = (changes[0][0], changes[0][1]);
     assert_ne!(after.1, before.1.wrapping_add(1));
+}
+
+/// Connects and asks to describe the stream, without waiting for the answer.
+fn ask_and_wait(url: &str) -> TcpStream {
+    let mut socket = TcpStream::connect(address(url)).unwrap();
+    socket.write_all(format!("DESCRIBE {url} RTSP/1.0\r\nCSeq: 1\r\n\r\n").as_bytes()).unwrap();
+    socket
+}
+
+#[test]
+fn vanished_cameras_go_silent_then_reset_connections() {
+    let server = Server::start("h264.mp4", &["--fault", "vanish@1:2"]);
+    let start = Instant::now();
+    // A player gets video until it vanishes, and is then left hanging, not disconnected.
+    let url = server.url.clone();
+    let player = std::thread::spawn(move || packets(&url, Duration::from_secs(2)));
+    std::thread::sleep(Duration::from_millis(1500));
+    // New ones connect, but hear nothing.
+    let mut waiting = ask_and_wait(&server.url);
+    waiting.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+    let quiet = waiting.read(&mut [0; 100]).unwrap_err().kind();
+    assert!(matches!(quiet, std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut));
+    let last = player.join().unwrap().last().unwrap().2 - start;
+    assert!((0.8..1.3).contains(&last.as_secs_f32()), "last video at {last:?}");
+    // Back, it has forgotten the connection.
+    waiting.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let error = waiting.read(&mut [0; 100]).unwrap_err().kind();
+    assert_eq!(error, std::io::ErrorKind::ConnectionReset);
+    assert!(start.elapsed() > Duration::from_millis(2800));
+    let reply = server.ask(&format!("DESCRIBE {} RTSP/1.0\r\nCSeq: 1\r\n\r\n", server.url));
+    assert!(reply.starts_with("RTSP/1.0 200"), "{reply}");
+}
+
+#[test]
+fn one_vanished_camera_leaves_the_others_alone() {
+    let mut process = Command::new(env!("CARGO_BIN_EXE_camkit"))
+        .args(["serve", &file("h264.mp4"), "--port", "0", "--json", "--streams", "3"])
+        .args(["--fault", "live1-2=vanish@0"])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    // Kept open, so that camkit can go on writing to it.
+    let mut output = BufReader::new(process.stdout.take().unwrap());
+    output.read_line(&mut line).unwrap();
+    let ready: serde_json::Value = serde_json::from_str(&line).unwrap();
+    let server = Server { process, url: ready["url"].as_str().unwrap().to_string() };
+    std::thread::sleep(Duration::from_millis(200));
+    let base = server.url.trim_end_matches('1');
+    let mut gone = ask_and_wait(&format!("{base}2"));
+    gone.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+    assert!(gone.read(&mut [0; 100]).is_err());
+    let reply = server.ask(&format!("DESCRIBE {base}3 RTSP/1.0\r\nCSeq: 1\r\n\r\n"));
+    assert!(reply.starts_with("RTSP/1.0 200"), "{reply}");
+}
+
+#[test]
+fn lost_packets_leave_gaps_in_the_sequence() {
+    let server = Server::start("h264.mp4", &["--fault", "loss:30%@0:2"]);
+    let start = Instant::now();
+    let found = packets(&server.url, Duration::from_secs(4));
+    let (during, after): (Vec<_>, Vec<_>) =
+        found.iter().partition(|p| p.2 - start < Duration::from_secs(2));
+    let share = |packets: &[&(u32, u16, Instant, u32)]| {
+        let sent = packets.last().unwrap().1.wrapping_sub(packets[0].1) as f64 + 1.0;
+        1.0 - packets.len() as f64 / sent
+    };
+    assert!((0.1..0.5).contains(&share(&during)), "lost {}", share(&during));
+    let after = &after[1..];
+    assert_eq!(share(after), 0.0, "still losing after it is over");
+}
+
+#[test]
+fn clock_steps_move_timestamps_but_not_the_sequence() {
+    let server = Server::start("h264.mp4", &["--fault", "clock:-10@1"]);
+    let found = packets(&server.url, Duration::from_secs(2));
+    let mut steps = Vec::new();
+    for pair in found.windows(2) {
+        assert_eq!(pair[0].0, pair[1].0, "the SSRC changed");
+        assert_eq!(pair[1].1, pair[0].1.wrapping_add(1), "a gap in the sequence");
+        let step = pair[1].3.wrapping_sub(pair[0].3) as i32;
+        // B-frames also go back, but only by a few frames.
+        if step < -450_000 {
+            steps.push(step);
+        }
+    }
+    assert_eq!(steps.len(), 1, "{steps:?}");
+    // Back 10 s, and on by one frame of 1/25 s, or several if B-frames come out of order.
+    assert!((-900_000..=-900_000 + 5 * 3600).contains(&steps[0]), "{steps:?}");
 }
 
 #[test]

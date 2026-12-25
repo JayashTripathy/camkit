@@ -8,10 +8,12 @@
 //! group-bound receive socket cannot send a correct unicast reply.
 
 use super::{soap, Config, DISCOVERY_PORT, MULTICAST};
+use crate::serve::fault::{Kind, Schedule};
 use std::io;
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 use tokio::net::UdpSocket;
+use tokio::time::{sleep_until, Instant};
 
 /// The receive socket, bound to the discovery group, and the reply socket.
 pub struct Sockets {
@@ -30,13 +32,24 @@ pub async fn bind() -> io::Result<Sockets> {
     Ok(Sockets { receive, reply })
 }
 
-pub async fn run(sockets: Sockets, configs: Vec<Arc<Config>>) {
+pub async fn run(sockets: Sockets, configs: Vec<Arc<Config>>, faults: Arc<Schedule>) {
     let Sockets { receive, reply } = sockets;
+    let reply = Arc::new(reply);
 
-    // Announce each camera once, for players that listen rather than probe.
+    // Announce each camera once, for players that listen rather than probe. One that starts off or
+    // gone does so when it is back.
     for config in &configs {
-        let hello = soap::hello(config, config.advertised(MULTICAST.into()));
-        let _ = reply.send_to(hello.as_bytes(), (MULTICAST, DISCOVERY_PORT)).await;
+        if away_until(&faults, &config.path).is_none() {
+            announce(&reply, config).await;
+            continue;
+        }
+        let (reply, config, faults) = (Arc::clone(&reply), Arc::clone(config), Arc::clone(&faults));
+        tokio::spawn(async move {
+            while let Some(until) = away_until(&faults, &config.path) {
+                sleep_until(until).await;
+            }
+            announce(&reply, &config).await;
+        });
     }
 
     let mut buffer = vec![0u8; 64 * 1024];
@@ -50,13 +63,25 @@ pub async fn run(sockets: Sockets, configs: Vec<Arc<Config>>) {
             continue;
         }
         let probe_id = soap::element_text(&message, "MessageID").unwrap_or_default();
-        // Each camera answers for itself, the way separate real cameras on the subnet would.
-        for config in &configs {
+        // Each camera answers for itself, the way separate real cameras on the subnet would. One
+        // that is off or gone does not.
+        for config in configs.iter().filter(|c| away_until(&faults, &c.path).is_none()) {
             let advertised = config.advertised(from.ip());
             let answer = soap::probe_match(config, advertised, probe_id);
             let _ = reply.send_to(answer.as_bytes(), from).await;
         }
     }
+}
+
+async fn announce(reply: &UdpSocket, config: &Config) {
+    let hello = soap::hello(config, config.advertised(MULTICAST.into()));
+    let _ = reply.send_to(hello.as_bytes(), (MULTICAST, DISCOVERY_PORT)).await;
+}
+
+/// When the camera is back on the network, if it is off or gone now.
+fn away_until(faults: &Schedule, path: &str) -> Option<Instant> {
+    let now = Instant::now();
+    [Kind::Reboot, Kind::Vanish].into_iter().filter_map(|kind| faults.until(path, kind, now)).max()
 }
 
 /// A Probe may filter by device type. With no filter we answer; with one, only if it asks for the

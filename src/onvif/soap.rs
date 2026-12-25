@@ -28,7 +28,7 @@ pub fn dispatch(path: &str, request: &str, config: &Config, advertised: IpAddr) 
     // compute the login digest.
     if let Some(login) = &config.login {
         if operation != "GetSystemDateAndTime" && !authorized(request, login) {
-            return (400, fault("s:Sender", "ter:NotAuthorized", "The action is not authorized"));
+            return not_authorized();
         }
     }
     let is_media = path.contains("media");
@@ -60,6 +60,11 @@ pub fn dispatch(path: &str, request: &str, config: &Config, advertised: IpAddr) 
         }
     };
     (200, envelope(&body))
+}
+
+/// The answer to a wrong login, or none.
+pub fn not_authorized() -> (u16, String) {
+    (400, fault("s:Sender", "ter:NotAuthorized", "The action is not authorized"))
 }
 
 fn envelope(body: &str) -> String {

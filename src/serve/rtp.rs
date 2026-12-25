@@ -2,7 +2,7 @@
 //! the stream to players (SDP).
 
 use super::mp4::{Framing, Video};
-use crate::auth::base64;
+use crate::auth::{base64, random};
 use crate::media::Codec;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -99,6 +99,22 @@ impl Packetizer {
         out.extend([b'$', self.channels.1, 0, 8, 0x81, 203, 0, 1]);
         out.extend(self.ssrc.to_be_bytes());
     }
+}
+
+/// The packets without `percent` percent of those on the `video` channel, chosen at random. Their
+/// sequence numbers are used up, so a player sees the loss. Reports are never lost.
+pub fn lose(mut packets: &[u8], video: u8, percent: f64) -> Vec<u8> {
+    let mut kept = Vec::with_capacity(packets.len());
+    while let [_, channel, high, low, ..] = packets {
+        let size = 4 + usize::from(u16::from_be_bytes([*high, *low]));
+        let (packet, rest) = packets.split_at(size.min(packets.len()));
+        let is_lost = *channel == video && ((random() % 1_000_000) as f64) < percent * 10_000.0;
+        if !is_lost {
+            kept.extend_from_slice(packet);
+        }
+        packets = rest;
+    }
+    kept
 }
 
 /// Splits a stored frame into NAL units, and puts the decoder's parameters into keyframes that

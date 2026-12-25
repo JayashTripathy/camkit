@@ -234,9 +234,16 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
         1 => vec![format!("/{base}")],
         n => (1..=n).map(|i| format!("/{base}{i}")).collect(),
     };
-    for fault in &options.faults {
-        if let Some(path) = fault.path.as_ref().filter(|path| !paths.contains(path)) {
-            let message = format!("--fault: there is no camera at {path}; there is {}", paths[0]);
+    let faults: Result<Vec<_>, _> = options.faults.iter().map(|f| f.among(&paths)).collect();
+    let faults = faults.map_err(|e| Failure::Usage(format!("--fault: {e}")))?;
+    for fault in faults.iter().filter_map(|fault| fault.paths.as_ref()) {
+        if let Some(path) = fault.iter().find(|path| !paths.contains(path)) {
+            let there = match paths.as_slice() {
+                [one] => one.clone(),
+                [first, .., last] => format!("{first} to {last}"),
+                [] => String::new(),
+            };
+            let message = format!("--fault: there is no camera at {path}; there is {there}");
             return Err(Failure::Usage(message));
         }
     }
@@ -358,6 +365,7 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             [] => {}
         }
     }
+    let faults = Arc::new(serve::fault::Schedule::new(faults, Instant::now()));
     if options.onvif {
         // Every camera serves the same clip, so its picture details are read once.
         let video = &streams[0].video;
@@ -431,8 +439,9 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
                 }
             })
             .collect();
-        let started =
-            onvif::start(configs).await.map_err(|e| Problem::CannotListen(e.to_string()))?;
+        let started = onvif::start(configs, Arc::clone(&faults))
+            .await
+            .map_err(|e| Problem::CannotListen(e.to_string()))?;
         let service = |port: &u16| format!("http://{}:{port}/onvif/device_service", address.ip());
         if options.json {
             for port in &started.ports {
@@ -479,7 +488,6 @@ async fn serve_file(options: &Options, feed: &Feed, temps: &TempFiles) -> Result
             }
         }
     }
-    let faults = serve::fault::Schedule::new(options.faults.clone(), Instant::now());
     let streams = serve::Streams { list: streams, is_json: options.json, faults };
     let serving = serve::serve(listener, Arc::new(streams));
     match options.time {

@@ -74,32 +74,40 @@ login, if any, is the same for ONVIF and for the stream.
 
 ## Breaking the camera on purpose
 
-Players and recorders must survive cameras that freeze, reboot or turn them away. `--fault` makes
-the fake camera do that on a schedule, so a test can check that they recover:
+Players and recorders must survive cameras that freeze, reboot, lose power or turn them away.
+`--fault` makes the fake camera do that on a schedule, so a test can check that they recover:
 
 ```sh
 camkit serve video.mp4 --loop --fault freeze@30:10    # no video from 30 s to 40 s
 camkit serve video.mp4 --loop --streams 32 --fault live7=reboot@60:20   # one camera of 32
 camkit serve video.mp4 --loop --fault reboot@60:10/300   # and again every 5 minutes, all night
+camkit serve video.mp4 --loop --fault vanish@30:60       # the power is cut for a minute
+camkit serve video.mp4 --loop --streams 100 --fault live1-20=loss:5%@0   # 20 bad cameras of 100
 ```
 
 It is `KIND@START[:SECONDS][/EVERY]`, in seconds after serving starts, and can be given many
 times. `/EVERY` repeats the fault that long after each start, until camkit stops; it must be longer
-than `SECONDS`. `PATH=` in front is for one camera of `--streams`. Without `SECONDS` the fault lasts
-until camkit stops.
+than `SECONDS`. Without `SECONDS` the fault lasts until camkit stops. In front, `live7=`,
+`live1,live7=` or `live1-50=` is for those cameras of `--streams`; without it, for all.
 
 | Kind | What players see |
 |---|---|
 | `freeze` | No video, but the connection stays and requests are answered. Afterwards the video goes on from now, at a keyframe |
+| `vanish` | Silence, as when its power or cable is cut: connections stay open but no video or answer comes, and new ones hear nothing. Once back, it resets them |
 | `reboot` | Dropped, and new connections refused until it is over. For one camera of several, which share a port, new connections to it are closed instead |
 | `busy` | New players get `503 Service Unavailable`; those watching go on |
 | `auth` | Every login is wrong, as after its password changed |
+| `loss:10%` | That share of the video packets, picked at random, never arrives, over TCP too |
 | `jump` | New SSRC, sequence numbers and timestamps, at once, as after the encoder restarted |
+| `clock:-30` | Timestamps step by that many seconds, at once, in the same stream, as when NTP sets the camera's clock. Back when negative |
+
+With `--onvif`, a camera that reboots or vanishes is gone from ONVIF and from scans too, and `auth`
+turns away its ONVIF logins.
 
 With `--json`, each fault prints `"event":"fault"` with `fault`, `path` (empty for every camera),
-`state` (`started` or `ended`), `seconds` and `every`, each time, so a test knows when to expect it. Faults on the
-network itself, such as loss, delay and jitter, are better made with `tc netem` or Toxiproxy in
-front of camkit.
+`state` (`started` or `ended`), `seconds`, `every` and `amount` (the percent or seconds of `loss` and
+`clock`), each time, so a test knows when to expect it. A fault for several cameras prints one line
+for each. Delay and jitter are better made with `tc netem` or Toxiproxy in front of camkit.
 
 ## Commands
 

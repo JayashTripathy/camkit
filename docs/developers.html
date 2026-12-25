@@ -203,7 +203,7 @@ onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
           <tr><td class="opt-key">KIND@START</td><td>Which fault, and when: seconds after serving starts.</td></tr>
           <tr><td class="opt-key">:SECONDS</td><td>How long it lasts. Without it, until camkit stops.</td></tr>
           <tr><td class="opt-key">/EVERY</td><td>Repeat it this long after each start, until camkit stops. Must be longer than <code>SECONDS</code>, which it needs.</td></tr>
-          <tr><td class="opt-key">PATH=</td><td>In front: only the camera at this path, one of <code>--streams</code>. Without it, every camera.</td></tr>
+          <tr><td class="opt-key">live7=</td><td>In front: only this camera of <code>--streams</code>. Also a list, <code>live1,live7=</code>, or a range, <code>live1-50=</code>. Without it, every camera.</td></tr>
         </tbody>
       </table>
       <p class="section-desc">Give <code>--fault</code> as many times as needed. A mistake is a usage error (exit code <code>2</code>) that says what is wrong.</p>
@@ -213,10 +213,13 @@ onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
         <thead><tr><th>Kind</th><th>What players see</th></tr></thead>
         <tbody>
           <tr><td class="file">freeze</td><td>No video, not even RTCP reports, but the connection stays and requests are answered. Afterwards the video goes on from now, at a keyframe, as a live camera would.</td></tr>
+          <tr><td class="file">vanish</td><td>Silence, as when its power or cable is cut: connections stay open but no video or answer comes, and new ones hear nothing. Once back, it resets them.</td></tr>
           <tr><td class="file">reboot</td><td>Dropped, and new connections refused until it is over. For one camera of several, which share a port, new connections to it are closed instead.</td></tr>
           <tr><td class="file">busy</td><td>New players get <code>503 Service Unavailable</code> with <code>Retry-After</code>; those watching go on.</td></tr>
           <tr><td class="file">auth</td><td>Every login is wrong, as after its password changed. Keep-alives get <code>401</code> too.</td></tr>
           <tr><td class="file">jump</td><td>New SSRC, sequence numbers and timestamps, at once, as after the encoder restarted. Takes no <code>SECONDS</code>.</td></tr>
+          <tr><td class="file">loss:10%</td><td>That share of the video packets, picked at random, never arrives, over TCP too. Sequence numbers show the gaps.</td></tr>
+          <tr><td class="file">clock:-30</td><td>Timestamps step by that many seconds, at once, in the same stream, as when NTP sets the camera's clock. Back when negative. Takes no <code>SECONDS</code>.</td></tr>
         </tbody>
       </table>
 
@@ -225,14 +228,16 @@ onvif 192.168.10.84: GetStreamUri -> 200</code></pre>
         With <code>--json</code>, every time a fault starts and ends there is a line, so a test can
         wait for it and then check what its player did. <code>path</code> is empty for a fault on
         every camera; <code>seconds</code> is <code>null</code> for one that lasts until camkit stops,
-        and <code>every</code> for one that does not repeat.
+        and <code>every</code> for one that does not repeat. <code>amount</code> is the percent or
+        seconds of <code>loss</code> and <code>clock</code>. A fault for several cameras prints one
+        line for each.
       </p>
-      <pre><code>{"event":"fault","fault":"reboot","state":"started","path":"","seconds":10,"every":300}
-{"event":"fault","fault":"reboot","state":"ended","path":"","seconds":10,"every":300}</code></pre>
+      <pre><code>{"event":"fault","fault":"reboot","state":"started","path":"","seconds":10,"every":300,"amount":null}
+{"event":"fault","fault":"reboot","state":"ended","path":"","seconds":10,"every":300,"amount":null}</code></pre>
       <div class="insight honest">
-        These are faults only a camera can make. Faults on the network, such as packet loss, delay,
-        jitter and limited bandwidth, are better made with <code>tc netem</code> or Toxiproxy in
-        front of camkit. During a <code>reboot</code>, the ONVIF service keeps answering.
+        With <code>--onvif</code>, a camera that reboots or vanishes is gone from ONVIF and from
+        scans too, and <code>auth</code> turns away its ONVIF logins. Delay, jitter and limited
+        bandwidth are better made with <code>tc netem</code> or Toxiproxy in front of camkit.
       </div>
     </section>
 
