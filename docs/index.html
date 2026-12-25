@@ -35,7 +35,7 @@
       </p>
       <div class="install-box" onclick="copyCmd(this)">
         <span class="copied">copied to clipboard</span>
-        <span class="prompt">$</span> cargo install camkit
+        <span class="prompt">$</span> curl -fsSL https://camkit-docs.vercel.app/install.sh | sh
         <span class="copy-ic">⧉ copy</span>
       </div>
     </div>
@@ -212,7 +212,7 @@
         <div class="terminal" style="max-width: 580px; margin: 0 auto; text-align: left;">
           <div class="terminal-bar"><div class="terminal-dot"></div><div class="terminal-dot"></div><div class="terminal-dot"></div></div>
           <div class="terminal-body" style="min-height: auto; font-size: 13px; line-height: 1.95;">
-<pre><span class="d">$</span> <span class="cmd">cargo install camkit</span>
+<pre><span class="d">$</span> <span class="cmd">curl -fsSL https://camkit-docs.vercel.app/install.sh | sh</span>
 <span class="d">$</span> <span class="sh-bin">camkit</span> <span class="sh-sub">serve</span> <span class="sh-arg">demo.mp4</span> <span class="sh-flag">--loop</span> <span class="sh-flag">--host</span> <span class="sh-arg">0.0.0.0</span> <span class="sh-flag">--onvif</span>
 <span class="c">rtsp://127.0.0.1:8554/live</span>
 <span class="g">ONVIF: discoverable on your network</span></pre>
@@ -236,7 +236,7 @@
 
   <script>
     function copyCmd(el) {
-      navigator.clipboard.writeText('cargo install camkit');
+      navigator.clipboard.writeText('curl -fsSL https://camkit-docs.vercel.app/install.sh | sh');
       let copied = el.querySelector('.copied');
       if (copied) { copied.classList.add('show'); setTimeout(() => copied.classList.remove('show'), 1500); }
     }

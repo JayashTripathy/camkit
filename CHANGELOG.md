@@ -13,6 +13,11 @@ contract for scripts: note any change to them here.
 
 ## [Unreleased]
 
+### Added
+
+- Ready-built programs for macOS, Linux and Windows on each GitHub release, and an install script for
+  macOS and Linux, so installing `camkit` no longer needs Rust.
+
 ## [0.0.3] - 2026-12-25
 
 ### Added

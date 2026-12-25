@@ -6,6 +6,19 @@ small program, with no ffmpeg or GStreamer.
 
 It also has the tools to find, check, watch and record real cameras.
 
+## Install
+
+On macOS or Linux:
+
+```sh
+curl -fsSL https://camkit-docs.vercel.app/install.sh | sh
+```
+
+This puts one ready-built program in `~/.local/bin`; run it again to update. Set
+`CAMKIT_INSTALL_DIR` to install somewhere else. For Windows, download the `.zip` from the
+[latest release](https://github.com/JayashTripathy/camkit/releases/latest). With Rust,
+`cargo install camkit` works on all of them.
+
 ## A fake camera
 
 ![camkit serve runs a fake camera from a built-in test pattern, and a player shows its picture](docs/images/serve.svg)
