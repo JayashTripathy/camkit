@@ -1,0 +1,53 @@
+name: Installers
+
+# Installs the published release the way users do, then runs a fake camera and checks it.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/install.*", ".github/workflows/installers.yml"]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Windows PowerShell 5.1, which every Windows has. Twice, as the second is an update.
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-Content -Raw docs/install.ps1 | Invoke-Expression
+          Get-Content -Raw docs/install.ps1 | Invoke-Expression
+          camkit --version
+          $saved = [Environment]::GetEnvironmentVariable("Path", "User") -split ";"
+          $dir = "$env:LOCALAPPDATA\Programs\camkit"
+          if (@($saved -eq $dir).Count -ne 1) { throw "PATH should have $dir once" }
+          Add-Content $env:GITHUB_PATH $dir -Encoding utf8
+
+      - name: Install on macOS or Linux
+        if: runner.os != 'Windows'
+        run: |
+          sh < docs/install.sh
+          sh < docs/install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Serve a camera and check it
+        shell: bash
+        run: |
+          camkit serve --testsrc --port 18554 --time 40 &
+          sleep 3
+          camkit check rtsp://127.0.0.1:18554/live

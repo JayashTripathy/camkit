@@ -33,9 +33,16 @@
         discover over ONVIF. A single, super small binary that copies packets instead of
         re-encoding them, so you can run many on one machine.
       </p>
-      <div class="install-box" onclick="copyCmd(this)">
+      <div style="font-size: 12px; color: var(--dim); margin: 0 0 8px;">macOS and Linux</div>
+      <div class="install-box" data-cmd="curl -fsSL https://camkit-docs.vercel.app/install.sh | sh" onclick="copyCmd(this)">
         <span class="copied">copied to clipboard</span>
         <span class="prompt">$</span> curl -fsSL https://camkit-docs.vercel.app/install.sh | sh
+        <span class="copy-ic">⧉ copy</span>
+      </div>
+      <div style="font-size: 12px; color: var(--dim); margin: 18px 0 8px;">Windows, in PowerShell</div>
+      <div class="install-box" data-cmd="irm https://camkit-docs.vercel.app/install.ps1 | iex" onclick="copyCmd(this)">
+        <span class="copied">copied to clipboard</span>
+        <span class="prompt">&gt;</span> irm https://camkit-docs.vercel.app/install.ps1 | iex
         <span class="copy-ic">⧉ copy</span>
       </div>
     </div>
@@ -236,7 +243,7 @@
 
   <script>
     function copyCmd(el) {
-      navigator.clipboard.writeText('curl -fsSL https://camkit-docs.vercel.app/install.sh | sh');
+      navigator.clipboard.writeText(el.dataset.cmd);
       let copied = el.querySelector('.copied');
       if (copied) { copied.classList.add('show'); setTimeout(() => copied.classList.remove('show'), 1500); }
     }

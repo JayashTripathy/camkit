@@ -14,9 +14,15 @@ On macOS or Linux:
 curl -fsSL https://camkit-docs.vercel.app/install.sh | sh
 ```
 
-This puts one ready-built program in `~/.local/bin`; run it again to update. Set
-`CAMKIT_INSTALL_DIR` to install somewhere else. For Windows, download the `.zip` from the
-[latest release](https://github.com/JayashTripathy/camkit/releases/latest). With Rust,
+On Windows, in PowerShell:
+
+```powershell
+irm https://camkit-docs.vercel.app/install.ps1 | iex
+```
+
+This puts one ready-built program in `~/.local/bin`, or in `%LOCALAPPDATA%\Programs\camkit` on
+Windows; run it again to update. Set `CAMKIT_INSTALL_DIR` to install somewhere else. The files are
+also on the [latest release](https://github.com/JayashTripathy/camkit/releases/latest). With Rust,
 `cargo install camkit` works on all of them.
 
 ## A fake camera

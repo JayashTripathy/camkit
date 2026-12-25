@@ -46,6 +46,10 @@ jobs:
       - name: Build
         run: |
           rustup target add "$TARGET"
+          if [ "$RUNNER_OS" = Windows ]; then
+            # Else it needs VCRUNTIME140.dll, which not every Windows has.
+            export RUSTFLAGS="-C target-feature=+crt-static"
+          fi
           cargo build --release --locked --target "$TARGET"
 
       - name: Pack
@@ -55,6 +59,10 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             file="camkit-$TARGET.zip"
             cp "target/$TARGET/release/camkit.exe" dist/
+            if grep -qai vcruntime140 dist/camkit.exe; then
+              echo "::error::camkit.exe needs VCRUNTIME140.dll"
+              exit 1
+            fi
             (cd dist && 7z a "../$file" ./*)
           else
             file="camkit-$TARGET.tar.gz"
